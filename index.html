@@ -5,188 +5,390 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Summit">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#edf6fa;--card:#fff;--ink:#11324d;--mute:#4f6b80;--line:#c6dce8;--over:#b83250;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b1a2a;--card:#132940;--ink:#e6f4fb;--mute:#96b4ca;--line:#274661;--over:#ff8095}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0b1a2a;--card:#132940;--ink:#e6f4fb;--mute:#96b4ca;--line:#274661;--over:#ff8095}
+:root{color-scheme:light;--bg:#edf6fa;--card:#fff;--ink:#11324d;--mute:#4f6b80;--line:#c6dce8;--go:#1b7fa6;--over:#b83250;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b1a2a;--card:#132940;--ink:#e6f4fb;--mute:#96b4ca;--line:#274661;--go:#6fd0ee;--over:#ff8095}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b1a2a;--card:#132940;--ink:#e6f4fb;--mute:#96b4ca;--line:#274661;--go:#6fd0ee;--over:#ff8095}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Bricolage Grotesque",system-ui,sans-serif}
 main{max-width:34rem;margin:auto;padding:1.5rem 1rem 3rem}
-h1{margin:0;font-size:2rem;letter-spacing:-.02em}
-p{color:var(--mute);margin:.35rem 0}
-form{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+h1{font-size:clamp(3rem,16vw,5rem);font-weight:800;margin:0;line-height:1;letter-spacing:-.03em}
+h2{font-size:1.1rem;margin:2rem 0 .5rem}
+p{color:var(--mute);margin:.25rem 0}
+form{display:flex;flex-wrap:wrap;gap:.5rem}
 input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:.5rem;padding:.6rem;min-width:0}
-input,select{flex:1 1 8rem}
+input,select{flex:1 1 7rem}input[type=radio]{flex:none}
 button{cursor:pointer}
 .main{background:#e8334a;color:#fff;border-color:#e8334a;font-weight:600}
-.toolbar{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.85rem}
-.acct{border:1px solid var(--line);background:var(--card);border-radius:.85rem;padding:.85rem;margin:.75rem 0;display:flex;justify-content:space-between;gap:.75rem;align-items:flex-start}
-.meta{color:var(--mute);font-size:.9rem;margin-top:.2rem}
-.over{color:var(--over)}
-.total{border-top:2px solid var(--line);padding-top:.75rem;margin-top:1rem;display:flex;justify-content:space-between;font-weight:700;font-size:1.15rem}
+.row{margin:.9rem 0}.top{display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+.bar{height:.8rem;background:var(--line);border-radius:1rem;overflow:hidden;margin-top:.3rem}
+.bar i{display:block;height:100%;background:var(--go);border-radius:1rem;background-image:repeating-linear-gradient(115deg,#ffffff40 0 6px,transparent 6px 14px)}
+.over{color:var(--over)}.over i{background:var(--over)}
+nav{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem}
+nav a{text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--card);border-radius:2rem;padding:.4rem .8rem}
+nav a::before{content:"◆ ";color:var(--go)}
+.peaks{height:11rem;position:relative;margin-bottom:1rem;border-radius:1.2rem;overflow:hidden;background:radial-gradient(circle at 82% 22%,#fff 0 1.1rem,#ffffff33 1.2rem 1.8rem,transparent 1.9rem),linear-gradient(#06142b,#1b4f86 55%,#f2a07b)}
+.peaks svg{position:absolute;inset:0;width:100%;height:100%}
+.peaks b{position:absolute;left:1rem;top:.6rem;color:#fff;font:italic 800 2.8rem/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;text-shadow:3px 3px 0 #e8334a}
+h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:800}h2{font-size:1.5rem;text-transform:uppercase}
 .link{border:0;background:none;color:var(--mute);padding:.2rem .4rem}
+.panel{border:1px solid var(--line);background:var(--card);border-radius:.9rem;padding:.85rem;margin:.75rem 0}
 </style></head><body><main>
-<h1>Summit</h1>
-<div class="toolbar">
-  <button type="button" id="themeBtn">Toggle theme</button>
-  <button type="button" id="clearBtn">Start blank</button>
-</div>
-<form id="acctForm">
-  <input name="name" placeholder="Account name" aria-label="Account name" required>
-  <input name="bal" type="number" step="0.01" placeholder="Balance (£)" aria-label="Balance" required>
-  <input name="bank" placeholder="Bank (optional)" aria-label="Bank">
-  <select name="atype" aria-label="Account type">
-    <option value="">Type (optional)</option>
-    <option>Current</option>
-    <option>Savings</option>
-    <option>Credit card</option>
-    <option>Cash</option>
-  </select>
-  <input name="info" placeholder="Note (optional)" aria-label="Note">
-  <button class="main" type="submit" id="saveBtn">Add account</button>
-  <button type="button" id="cancelBtn" hidden>Cancel</button>
-</form>
-<div id="list"></div>
+<header class="peaks"><svg viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><path fill="#2d5f8f" d="M0 140L70 70l45 40 75-70 70 75 55-45 85 80v30H0z"/><path fill="#fff" d="M164 64l26-24 25 27-14-5-9 12-10-13zM51 89l19-19 22 20-15-3-7 10-7-9z"/><path fill="#cfe8f5" d="M0 165L120 100l80 50 110-55 90 55v30H0z"/><path style="fill:var(--bg)" d="M0 180v-20c130-35 250 25 400-5v25z"/><path fill="none" stroke="#e8334a" stroke-width="3" stroke-dasharray="7 5" d="M310 97c-40 20 30 30-30 45s10 25-60 36"/><path stroke="#fff" stroke-width="2" d="M190 40V14"/><path fill="#e8334a" d="M190 14l24 7-24 8z"/></svg><b>Summit</b></header>
+
+<p id="month"></p>
+<h1 id="left">…</h1>
+<p id="sum">Loading your budget</p>
+
+<nav>
+  <a href="#home">Overview</a>
+  <a href="#budget">Budget</a>
+  <a href="#plans">Bills &amp; goals</a>
+  <a href="#settings">Settings</a>
+</nav>
+
+<section data-v="home">
+  <h2 id="worth"></h2>
+  <p id="flow"></p>
+
+  <h2>Quick add</h2>
+  <form id="spend">
+    <div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:1rem">
+      <label><input type="radio" name="type" value="tx" checked> Out</label>
+      <label><input type="radio" name="type" value="in"> In</label>
+      <label><input type="radio" name="type" value="move"> Move accounts</label>
+      <label><input type="radio" name="type" value="shift"> Move budget</label>
+    </div>
+    <input name="amt" type="number" step="0.01" min="0.01" placeholder="Amount (£)" aria-label="Amount" required>
+    <select name="cat" aria-label="Category"></select>
+    <select name="acct" aria-label="Account"></select>
+    <select name="to" aria-label="To account" hidden></select>
+    <select name="cat2" aria-label="To category" hidden></select>
+    <input name="note" placeholder="Note (optional)" aria-label="Note">
+    <button class="main" type="submit">Add</button>
+  </form>
+  <p id="warn" class="over" role="alert"></p>
+
+  <h2>This month</h2>
+  <div id="list"></div>
+</section>
+
+<section data-v="budget">
+  <h2>Categories</h2>
+  <div id="cats"></div>
+  <form id="newcat">
+    <input name="name" placeholder="Category name" aria-label="Category name" required>
+    <input name="limit" type="number" min="0" step="1" placeholder="Monthly limit (£)" aria-label="Monthly limit" required>
+    <button type="submit">Save category</button>
+  </form>
+</section>
+
+<section data-v="plans">
+  <h2>Monthly bills</h2>
+  <div id="bills"></div>
+  <form id="newbill">
+    <input name="name" placeholder="Bill name" aria-label="Bill name" required>
+    <input name="amt" type="number" step="0.01" min="0.01" placeholder="Amount (£)" aria-label="Bill amount" required>
+    <input name="day" type="number" min="1" max="31" placeholder="Day due" aria-label="Day due" required>
+    <button type="submit">Add bill</button>
+  </form>
+
+  <h2>Savings goals</h2>
+  <div id="goals"></div>
+  <form id="newgoal">
+    <input name="name" placeholder="Goal name" aria-label="Goal name" required>
+    <input name="target" type="number" min="1" step="0.01" placeholder="Target (£)" aria-label="Target" required>
+    <input name="saved" type="number" min="0" step="0.01" placeholder="Saved so far (£)" aria-label="Saved so far" required>
+    <button type="submit">Save goal</button>
+  </form>
+</section>
+
+<section data-v="settings">
+  <h2>Appearance</h2>
+  <div class="panel top">
+    <span id="themeLabel">Theme</span>
+    <button type="button" id="themeBtn">Toggle light/dark</button>
+  </div>
+
+  <h2>Accounts</h2>
+  <div id="accts"></div>
+  <form id="newacct">
+    <input name="name" placeholder="Account name" aria-label="Account name" required>
+    <input name="bal" type="number" step="0.01" placeholder="Current balance (£)" aria-label="Current balance" required>
+    <button class="main" type="submit" id="saveAcctBtn">Add account</button>
+    <button type="button" id="cancelAcctBtn" hidden>Cancel</button>
+  </form>
+
+  <h2>Data</h2>
+  <div class="panel top">
+    <span>Delete all local data</span>
+    <button type="button" id="clearBtn">Clear data</button>
+  </div>
+</section>
+
 <p id="status" role="status"></p>
 </main>
+
 <script>
-const $=s=>document.querySelector(s);
-const STORAGE_KEY="summit.accounts.v1";
-const gbp=n=>new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(Number(n)||0);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const slug=n=>"acct-"+encodeURIComponent(n.trim().toLowerCase()).replace(/[^\w-]/g,"_");
+const $ = s => document.querySelector(s);
+const gbp = n => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(Number(n) || 0);
+const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const now = new Date();
+const ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+const KEY = "summit.v2";
 
-let accounts={}, editingKey=null, storageNote="";
+let state = { accts: [], cats: [], bills: [], goals: [], tx: [] };
+let editingAcctId = null;
 
-function load(){
-  try{
-    const raw=localStorage.getItem(STORAGE_KEY);
-    if(!raw)return{};
-    const parsed=JSON.parse(raw);
-    if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return{};
-    const clean={};
-    for(const [k,v] of Object.entries(parsed)){
-      if(k==="__proto__"||k==="constructor"||k==="prototype")continue;
-      if(v&&typeof v==="object"&&!Array.isArray(v)&&typeof v.name==="string"){
-        clean[k]={
-          name:v.name,
-          bal:Number(v.bal)||0,
-          bank:String(v.bank||""),
-          atype:String(v.atype||""),
-          info:String(v.info||"")
-        };
-      }
-    }
-    return clean;
-  }catch(_){
-    storageNote="Storage unavailable on this device.";
-    return{};
-  }
+const uid = p => p + "-" + Math.random().toString(36).slice(2, 8);
+const acctById = id => state.accts.find(a => a.id === id);
+
+function persist() {
+  localStorage.setItem(KEY, JSON.stringify(state));
+  $("#status").textContent = "Saved locally.";
 }
 
-function persist(){
-  try{
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(accounts));
-    storageNote="";
-  }catch(_){
-    storageNote="Storage full or blocked; changes stay in this tab only.";
-  }
+function spentFrom(acctId) {
+  return state.tx.reduce((s, t) => {
+    const v = Number(t.amt) || 0;
+    if (t.kind === "tx" && t.acct === acctId) return s + v;
+    if (t.kind === "in" && t.acct === acctId) return s - v;
+    if (t.kind === "move") return s + (t.acct === acctId ? v : 0) - (t.to === acctId ? v : 0);
+    return s;
+  }, 0);
 }
 
-function resetForm(){
-  editingKey=null;
-  $("#acctForm").reset();
-  $("#saveBtn").textContent="Add account";
-  $("#cancelBtn").hidden=true;
+const balanceOf = a => Number(a.base || 0) - spentFrom(a.id);
+
+function fields() {
+  const f = $("#spend").elements, t = f.type.value;
+  f.cat.hidden = !(t === "tx" || t === "shift");
+  f.cat2.hidden = t !== "shift";
+  f.acct.hidden = t === "shift";
+  f.to.hidden = t !== "move";
+}
+$("#spend").onchange = fields;
+
+function render() {
+  const monthTx = state.tx.filter(t => (t.date || ym).startsWith(ym));
+  const outTx = monthTx.filter(t => t.kind === "tx");
+  const shifted = name => monthTx.reduce((s, t) => t.kind === "shift" ? s + (t.to === name ? Number(t.amt) : 0) - (t.cat === name ? Number(t.amt) : 0) : s, 0);
+
+  const cats = state.cats.map(c => ({ ...c, eff: Number(c.limit) + shifted(c.name) }));
+  const spentByCat = {};
+  outTx.forEach(t => spentByCat[t.cat] = (spentByCat[t.cat] || 0) + Number(t.amt));
+
+  const budgetTotal = cats.reduce((s, c) => s + c.eff, 0);
+  const spentTotal = outTx.reduce((s, t) => s + Number(t.amt), 0);
+  const inTotal = monthTx.filter(t => t.kind === "in").reduce((s, t) => s + Number(t.amt), 0);
+  const worth = state.accts.reduce((s, a) => s + balanceOf(a), 0);
+
+  $("#month").textContent = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  $("#left").textContent = gbp(budgetTotal - spentTotal);
+  $("#left").className = spentTotal > budgetTotal ? "over" : "";
+  $("#sum").textContent = `left to spend. ${gbp(spentTotal)} spent of ${gbp(budgetTotal)}.`;
+  $("#worth").textContent = "Net worth " + gbp(worth);
+  $("#flow").textContent = `This month: ${gbp(inTotal)} in, ${gbp(spentTotal)} out.`;
+
+  const f = $("#spend").elements;
+  const prevCat = f.cat.value, prevCat2 = f.cat2.value, prevAcct = f.acct.value, prevTo = f.to.value;
+  f.cat.innerHTML = cats.map(c => `<option>${esc(c.name)}</option>`).join("") || `<option value="">No category</option>`;
+  f.cat2.innerHTML = f.cat.innerHTML;
+  if (cats.some(c => c.name === prevCat)) f.cat.value = prevCat;
+  if (cats.some(c => c.name === prevCat2)) f.cat2.value = prevCat2;
+  else if (cats[1]) f.cat2.value = cats[1].name;
+
+  f.acct.innerHTML = state.accts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("") || `<option value="">No account</option>`;
+  f.to.innerHTML = f.acct.innerHTML;
+  if (state.accts.some(a => a.id === prevAcct)) f.acct.value = prevAcct;
+  if (state.accts.some(a => a.id === prevTo)) f.to.value = prevTo;
+  else if (state.accts[1]) f.to.value = state.accts[1].id;
+  fields();
+
+  $("#cats").innerHTML = cats.map(c => {
+    const s = spentByCat[c.name] || 0, r = c.eff - s;
+    const pct = r < 0 ? 100 : c.eff ? Math.min(100, 100 * r / c.eff) : 0;
+    return `<div class="row${r < 0 ? " over" : ""}"><div class="top"><span>${esc(c.name)}</span><span>${gbp(Math.abs(r))} ${r < 0 ? "over" : "left"} <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+  }).join("") || "<p>No categories yet.</p>";
+
+  const bills = [...state.bills].sort((a, b) => a.day - b.day);
+  $("#bills").innerHTML = bills.map(b => `<div class="top row"><span>${esc(b.name)}<br><small>Due day ${esc(b.day)}</small></span><span>${gbp(b.amt)} <button class="link" data-pay="${esc(b.id)}">Log</button><button class="link" data-del-bill="${esc(b.id)}" aria-label="Delete bill">✕</button></span></div>`).join("") || "<p>No bills yet.</p>";
+
+  $("#goals").innerHTML = state.goals.map(g => {
+    const pct = g.target > 0 ? Math.min(100, Math.max(0, 100 * g.saved / g.target)) : 0;
+    return `<div class="row"><div class="top"><span>${esc(g.name)}</span><span>${gbp(g.saved)} of ${gbp(g.target)} <button class="link" data-del-goal="${esc(g.id)}" aria-label="Delete goal">✕</button></span></div><div style="position:relative;height:4.5rem;margin:.3rem 0"><div style="position:absolute;inset:0;background:var(--line);clip-path:polygon(0 100%,100% 0,100% 100%)"></div><div style="position:absolute;inset:0;background:var(--go);clip-path:polygon(0 100%,${pct}% ${100 - pct}%,${pct}% 100%)"></div><span style="position:absolute;right:0;top:-.6rem">🚩</span></div></div>`;
+  }).join("") || "<p>No goals yet.</p>";
+
+  $("#list").innerHTML = [...monthTx].reverse().map(t => {
+    const a1 = acctById(t.acct)?.name || "";
+    const a2 = acctById(t.to)?.name || "";
+    const title = t.note || { tx: t.cat, in: "Money in", move: "Account move", shift: "Budget move" }[t.kind];
+    const detail = t.kind === "move" ? `${a1} → ${a2}` : t.kind === "shift" ? `${t.cat} → ${t.to}` : [t.cat, a1].filter(Boolean).join(", ");
+    const sign = t.kind === "in" ? "+" : t.kind === "tx" ? "−" : "";
+    return `<div class="top row"><span>${esc(title)}<br><small>${esc(detail)}</small></span><span>${sign}${gbp(t.amt)} <button class="link" data-del-tx="${esc(t.id)}" aria-label="Delete entry">✕</button></span></div>`;
+  }).join("") || "<p>Nothing logged this month.</p>";
+
+  $("#accts").innerHTML = state.accts.map(a => {
+    const bal = balanceOf(a);
+    return `<div class="panel top${bal < 0 ? " over" : ""}"><strong>${esc(a.name)}</strong><span>${gbp(bal)} <button class="link" data-edit-acct="${esc(a.id)}">Edit</button><button class="link" data-del-acct="${esc(a.id)}" aria-label="Delete ${esc(a.name)}">✕</button></span></div>`;
+  }).join("") || "<p>No accounts yet.</p>";
+
+  const theme = document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  $("#themeLabel").textContent = "Theme: " + theme;
 }
 
-function render(){
-  const entries=Object.entries(accounts);
-  if(!entries.length){
-    $("#list").innerHTML="<p>No accounts yet. Add one above.</p>";
-  }else{
-    const total=entries.reduce((s,[,a])=>s+(Number(a.bal)||0),0);
-    $("#list").innerHTML=entries.map(([k,a])=>{
-      const meta=[a.bank,a.atype,a.info].filter(Boolean).join(" · ");
-      const over=Number(a.bal)<0?" over":"";
-      return `<div class="acct"><div><strong>${esc(a.name)}</strong>${meta?`<div class="meta">${esc(meta)}</div>`:""}</div><div style="text-align:right;white-space:nowrap"><div class="${over}"><strong>${gbp(a.bal)}</strong></div><div><button class="link" data-edit="${esc(k)}">Edit</button><button class="link" data-del="${esc(k)}" aria-label="Delete ${esc(a.name)}">✕</button></div></div></div>`;
-    }).join("")+`<div class="total"><span>Total</span><span class="${total<0?"over":""}">${gbp(total)}</span></div>`;
-  }
-  $("#status").textContent=storageNote||"Saved locally on this iPhone.";
+function resetAcctForm() {
+  editingAcctId = null;
+  $("#newacct").reset();
+  $("#saveAcctBtn").textContent = "Add account";
+  $("#cancelAcctBtn").hidden = true;
 }
 
-$("#acctForm").onsubmit=e=>{
-  e.preventDefault();
-  const f=e.target.elements, name=f.name.value.trim();
-  if(!name)return;
-  const targetKey=editingKey||slug(name);
-  if(editingKey&&editingKey!==targetKey)delete accounts[editingKey];
-  accounts[targetKey]={
-    name,
-    bal:Number(f.bal.value)||0,
-    bank:f.bank.value.trim(),
-    atype:f.atype.value,
-    info:f.info.value.trim()
-  };
+function show() {
+  const h = location.hash.slice(1);
+  const v = ["home", "budget", "plans", "settings"].includes(h) ? h : "home";
+  document.querySelectorAll("section").forEach(s => s.hidden = s.dataset.v !== v);
+  document.querySelectorAll("nav a").forEach(a => a.style.fontWeight = a.hash === "#" + v ? "800" : "400");
+}
+onhashchange = show;
+
+$("#themeBtn").onclick = () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const isDark = cur === "dark" || (!cur && matchMedia("(prefers-color-scheme: dark)").matches);
+  const next = isDark ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("summit.theme", next);
+  render();
+};
+
+$("#clearBtn").onclick = e => {
+  const b = e.currentTarget;
+  if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Confirm delete?"; return; }
+  delete b.dataset.sure; b.textContent = "Clear data";
+  state = { accts: [], cats: [], bills: [], goals: [], tx: [] };
+  resetAcctForm();
   persist();
-  resetForm();
   render();
 };
 
-$("#cancelBtn").onclick=resetForm;
-
-$("#list").onclick=e=>{
-  const btn=e.target.closest("button");
-  if(!btn)return;
-  if(btn.dataset.edit){
-    const k=btn.dataset.edit, a=accounts[k];
-    if(!a)return;
-    editingKey=k;
-    const f=$("#acctForm").elements;
-    f.name.value=a.name;
-    f.bal.value=a.bal;
-    f.bank.value=a.bank;
-    f.atype.value=a.atype;
-    f.info.value=a.info;
-    $("#saveBtn").textContent="Update account";
-    $("#cancelBtn").hidden=false;
-    f.name.focus();
-    return;
+$("#newacct").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const name = f.name.value.trim();
+  const bal = Number(f.bal.value);
+  if (!name) return;
+  if (editingAcctId) {
+    const a = acctById(editingAcctId);
+    if (a) { a.name = name; a.base = bal + spentFrom(a.id); }
+  } else {
+    state.accts.push({ id: uid("acct"), name, base: bal });
   }
-  if(btn.dataset.del){
-    const k=btn.dataset.del;
-    if(!btn.dataset.sure){btn.dataset.sure="1";btn.textContent="Remove?";return;}
-    delete accounts[k];
-    if(editingKey===k)resetForm();
-    persist();
-    render();
-  }
+  resetAcctForm();
+  persist();
+  render();
 };
+$("#cancelAcctBtn").onclick = resetAcctForm;
 
-$("#clearBtn").onclick=e=>{
-  const btn=e.currentTarget;
-  if(!btn.dataset.sure){btn.dataset.sure="1";btn.textContent="Confirm reset?";return;}
-  delete btn.dataset.sure;
-  btn.textContent="Start blank";
-  accounts={};
-  resetForm();
-  try{localStorage.removeItem(STORAGE_KEY);}catch(_){}
+$("#spend").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target.elements, kind = f.type.value, amt = Number(f.amt.value);
+  const err =
+    kind === "move" && (!f.acct.value || f.acct.value === f.to.value) ? "Choose two different accounts." :
+    kind === "shift" && (!f.cat.value || f.cat.value === f.cat2.value) ? "Choose two different categories." :
+    kind === "in" && !f.acct.value ? "Add an account in Settings first." :
+    kind === "tx" && !f.cat.value ? "Add a category first." : "";
+  $("#warn").textContent = err;
+  if (err) return;
+  state.tx.push({
+    id: uid("tx"), kind, amt,
+    cat: kind === "tx" || kind === "shift" ? f.cat.value : "",
+    acct: kind === "shift" ? "" : f.acct.value,
+    to: kind === "move" ? f.to.value : kind === "shift" ? f.cat2.value : "",
+    note: f.note.value.trim(),
+    date: ym
+  });
+  f.amt.value = ""; f.note.value = "";
+  persist();
   render();
 };
 
-$("#themeBtn").onclick=()=>{
-  const next=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark";
-  document.documentElement.setAttribute("data-theme",next);
-  try{localStorage.setItem("summit.theme",next);}catch(_){}
+$("#newcat").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target.elements, name = f.name.value.trim(), limit = Number(f.limit.value);
+  const existing = state.cats.find(c => c.name.toLowerCase() === name.toLowerCase());
+  if (existing) existing.limit = limit;
+  else state.cats.push({ id: uid("cat"), name, limit });
+  e.target.reset();
+  persist();
+  render();
+};
+$("#newbill").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  state.bills.push({ id: uid("bill"), name: f.name.value.trim(), amt: Number(f.amt.value), day: Number(f.day.value) });
+  e.target.reset();
+  persist();
+  render();
+};
+$("#newgoal").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target.elements, name = f.name.value.trim(), target = Number(f.target.value), saved = Number(f.saved.value);
+  const existing = state.goals.find(g => g.name.toLowerCase() === name.toLowerCase());
+  if (existing) { existing.target = target; existing.saved = saved; }
+  else state.goals.push({ id: uid("goal"), name, target, saved });
+  e.target.reset();
+  persist();
+  render();
 };
 
-(()=>{
-  try{
-    const t=localStorage.getItem("summit.theme");
-    if(t)document.documentElement.setAttribute("data-theme",t);
-  }catch(_){}
+document.onclick = e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.editAcct) {
+    const a = acctById(b.dataset.editAcct);
+    if (!a) return;
+    editingAcctId = a.id;
+    const f = $("#newacct").elements;
+    f.name.value = a.name;
+    f.bal.value = balanceOf(a).toFixed(2);
+    $("#saveAcctBtn").textContent = "Update account";
+    $("#cancelAcctBtn").hidden = false;
+    $("#newacct").scrollIntoView({ behavior: "smooth" });
+  } else if (b.dataset.delAcct) {
+    state.accts = state.accts.filter(a => a.id !== b.dataset.delAcct);
+    if (editingAcctId === b.dataset.delAcct) resetAcctForm();
+    persist(); render();
+  } else if (b.dataset.delCat) {
+    state.cats = state.cats.filter(c => c.id !== b.dataset.delCat);
+    persist(); render();
+  } else if (b.dataset.delBill) {
+    state.bills = state.bills.filter(x => x.id !== b.dataset.delBill);
+    persist(); render();
+  } else if (b.dataset.delGoal) {
+    state.goals = state.goals.filter(g => g.id !== b.dataset.delGoal);
+    persist(); render();
+  } else if (b.dataset.delTx) {
+    state.tx = state.tx.filter(t => t.id !== b.dataset.delTx);
+    persist(); render();
+  } else if (b.dataset.pay) {
+    const bill = state.bills.find(x => x.id === b.dataset.pay);
+    if (!bill) return;
+    const f = $("#spend").elements;
+    f.type.value = "tx"; f.amt.value = bill.amt; f.note.value = bill.name;
+    fields(); location.hash = "home";
+  }
+};
+
+(() => {
+  const savedTheme = localStorage.getItem("summit.theme");
+  if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) state = { ...state, ...JSON.parse(raw) };
+  } catch (_) {}
+  show();
+  render();
 })();
-
-accounts=load();
-render();
 </script></body></html>
