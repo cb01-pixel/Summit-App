@@ -172,7 +172,7 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
   <div id="cats"></div>
   <form id="newcat">
     <input name="name" placeholder="Category name" aria-label="Category name" required>
-    <input name="limit" type="number" min="0" step="1" placeholder="Monthly limit (£)" aria-label="Monthly limit" required>
+    <input name="limit" type="number" min="0" step="1" placeholder="Monthly limit (£, optional)" aria-label="Monthly limit, optional">
     <button type="submit">Save category</button>
   </form>
 </section>
@@ -439,7 +439,10 @@ function computeSummary() {
     shifted.set(t.cat, (shifted.get(t.cat) || 0) - v);
   }
 
-  const cats = state.cats.map(c => ({ ...c, eff: Number(c.limit) + (shifted.get(c.name) || 0) }));
+  const cats = state.cats.map(c => {
+    const hasLimit = c.limit !== null && c.limit !== undefined && c.limit !== "" && Number.isFinite(Number(c.limit));
+    return { ...c, hasLimit, eff: hasLimit ? Number(c.limit) + (shifted.get(c.name) || 0) : null };
+  });
   const acctBalances = new Map();
   let worth = 0, cashWorth = 0, invValue = 0, invCost = 0;
   const activeAccts = [];
@@ -460,7 +463,7 @@ function computeSummary() {
   }
 
   const curMonth = byMonth.get(ym) || { in: 0, out: 0 };
-  const budgetTotal = cats.reduce((s, c) => s + c.eff, 0);
+  const budgetTotal = cats.reduce((s, c) => s + (c.hasLimit ? c.eff : 0), 0);
   const spentTotal = curMonth.out;
   const inTotal = curMonth.in;
 
@@ -675,7 +678,11 @@ function render() {
   }
 
   $("#cats").innerHTML = cats.map(c => {
-    const s = spentByCat[c.name] || 0, rem = c.eff - s;
+    const s = spentByCat[c.name] || 0;
+    if (!c.hasLimit) {
+      return `<div class="row"><div class="top"><span>${esc(c.name)} <span class="badge">No limit</span></span><span>${gbp(s)} spent <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div></div>`;
+    }
+    const rem = c.eff - s;
     const pct = rem < 0 ? 100 : c.eff ? Math.min(100, 100 * rem / c.eff) : 0;
     return `<div class="row${rem < 0 ? " over" : ""}"><div class="top"><span>${esc(c.name)}</span><span>${gbp(Math.abs(rem))} ${rem < 0 ? "over" : "left"} <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div><div class="bar trail${rem < 0 ? " over" : ""}"><i style="width:${pct}%"></i></div></div>`;
   }).join("") || "<p>No categories yet.</p>";
@@ -887,9 +894,10 @@ $("#spend").onsubmit = e => {
   const err =
     kind === "move" && (!f.acct.value || f.acct.value === f.to.value) ? "Choose two different active accounts." :
     kind === "shift" && (!f.cat.value || f.cat.value === f.cat2.value) ? "Choose two different categories." :
+    kind === "shift" && (state.cats.find(c => c.name === f.cat.value)?.limit == null) ? "Choose a source category with a monthly limit." :
     kind === "shift" && ((state.cats.find(c => c.name === f.cat.value)?.limit ?? 0) - amt < 0) ? "Shift exceeds source category limit." :
     kind === "in" && !f.acct.value ? "Add an active account in Settings first." :
-    kind === "tx" && !f.cat.value && !editingTx ? "Add a category first." : "";
+     "";
   $("#warn").textContent = err;
   if (err) return;
   const entry = ({
@@ -920,7 +928,9 @@ $("#spend").onsubmit = e => {
 
 $("#newcat").onsubmit = e => {
   e.preventDefault();
-  const f = e.target.elements, name = f.name.value.trim(), limit = Number(f.limit.value);
+  const f = e.target.elements, name = f.name.value.trim();
+  const rawLimit = f.limit.value.trim();
+  const limit = rawLimit === "" ? null : Number(rawLimit);
   const existing = state.cats.find(c => c.name.toLowerCase() === name.toLowerCase());
   if (existing) existing.limit = limit;
   else state.cats.push({ id: uid("cat"), name, limit });
