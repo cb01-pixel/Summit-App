@@ -845,20 +845,69 @@ $("#exportBtn").onclick = () => {
 };
 
 $("#exportCsvBtn").onclick = () => {
-  const rows = [["id", "date", "kind", "amount", "category", "account", "to", "note"]];
+  const { acctBalances, worth, cashWorth, invValue, invCost, budgetTotal, spentTotal, inTotal } = computeSummary();
+  const { ty, used: isaUsed } = computeIsaUsed();
+  const escCsv = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [];
+
+  lines.push("SECTION,RECORD_TYPE,ID,DATE,KIND,NAME_OR_NOTE,AMOUNT,CATEGORY,ACCOUNT,TO_ACCOUNT,EXTRA");
   for (const t of state.tx) {
-    rows.push([
-      t.id, t.date || ym, t.kind, t.amt ?? 0, t.cat || "",
-      acctById(t.acct)?.name || t.acct || "", acctById(t.to)?.name || t.to || "", t.note || ""
-    ]);
+    lines.push([
+      "transactions", "tx", t.id, t.date || ym, t.kind, t.note || "",
+      t.amt ?? 0, t.cat || "", acctById(t.acct)?.name || t.acct || "", acctById(t.to)?.name || t.to || "", ""
+    ].map(escCsv).join(","));
   }
-  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+
+  lines.push("");
+  lines.push("SECTION,RECORD_TYPE,ID,VALUED_DATE,TYPE,NAME,CURRENT_VALUE,COST_BASIS,STATUS,ISA_OR_NW,DETAILS");
+  for (const a of state.accts) {
+    const bal = acctBalances.get(a.id) ?? Number(a.base || 0);
+    lines.push([
+      "accounts", "account", a.id, a.valued || "", a.atype || "", a.name,
+      bal.toFixed(2), a.cost ?? "", a.status || "active",
+      `${a.isa ? "ISA" : "non-ISA"};${includesNetWorth(a) ? "in-NW" : "excluded"}`,
+      [a.bank, a.last4 && `•••• ${a.last4}`, Number(a.apr) ? `${a.apr}%` : ""].filter(Boolean).join(" · ")
+    ].map(escCsv).join(","));
+  }
+
+  lines.push("");
+  lines.push("SECTION,RECORD_TYPE,ID,TARGET_DATE,FREQ,NAME,AMOUNT,SAVED_OR_PAID,KIND,STATUS,DETAILS");
+  for (const b of state.bills) {
+    lines.push([
+      "bills", "bill", b.id, b.nextDate || b.from || "", billFreq(b), b.name,
+      b.amt ?? 0, b.paid || "", b.kind, b.from ? "auto" : "reminder",
+      b.kind === "move" ? `${acctById(b.acct)?.name || ""} -> ${acctById(b.to)?.name || ""}` : (acctById(b.acct)?.name || "")
+    ].map(escCsv).join(","));
+  }
+
+  for (const g of state.goals) {
+    lines.push([
+      "goals", "goal", g.id, "", "", g.name,
+      g.target ?? 0, g.saved ?? 0, "", "", `${Math.max(0, (g.target || 0) - (g.saved || 0)).toFixed(2)} remaining`
+    ].map(escCsv).join(","));
+  }
+
+  lines.push("");
+  lines.push("SECTION,METRIC,VALUE,EXTRA");
+  for (const [metric, val, extra] of [
+    ["net_worth", worth.toFixed(2), `cash=${cashWorth.toFixed(2)}; inv=${invValue.toFixed(2)}`],
+    ["inv_cost", invCost.toFixed(2), `gain=${(invValue - invCost).toFixed(2)}`],
+    ["month_budget", budgetTotal.toFixed(2), ym],
+    ["month_spent", spentTotal.toFixed(2), ym],
+    ["month_in", inTotal.toFixed(2), ym],
+    ["month_left", (budgetTotal - spentTotal).toFixed(2), ym],
+    ["isa_used", isaUsed.toFixed(2), `${ty} (limit=${ISA_LIMIT})`],
+    ["isa_remaining", Math.max(0, ISA_LIMIT - isaUsed).toFixed(2), ty]
+  ]) {
+    lines.push(["summary", metric, val, extra].map(escCsv).join(","));
+  }
+
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.download = `summit-tx-${ym}.csv`; a.click();
+  a.href = url; a.download = `summit-${ym}.csv`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  $("#status").textContent = "Exported CSV.";
+  $("#status").textContent = "Exported full CSV.";
 };
 
 $("#importBtn").onclick = () => $("#importFile").click();
