@@ -52,7 +52,11 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 <nav style="display:flex;flex-wrap:wrap;gap:1rem;margin-top:1rem"><a href="#home">Overview</a><a href="#accounts">Accounts</a><a href="#budget">Budget</a><a href="#plans">Bills and goals</a></nav>
 <div class="toolbar">
   <button type="button" id="themeBtn">Toggle theme</button>
-  <button type="button" id="restoreBtn">Clear session</button>
+  <button type="button" id="exportJsonBtn">Export JSON</button>
+  <button type="button" id="exportMdBtn">Export Markdown</button>
+  <button type="button" id="importBtn">Import JSON / MD</button>
+  <button type="button" id="restoreBtn">Start blank</button>
+  <input type="file" id="importFile" accept=".json,.md,.txt" hidden>
 </div>
 <section data-v="accounts">
 <h2>Bank accounts</h2><div id="accts"></div>
@@ -173,8 +177,15 @@ function fields(){
 $("#spend").onchange=fields;
 let storageWarn="";
 function persist(){
-  // Shared/multi-user mode: keep edits in memory for this session only (no localStorage writes)
-  storageWarn="";
+  try{
+    const raw=JSON.stringify(items);
+    localStorage.setItem(STORAGE_KEY,raw);
+    localStorage.setItem("budget",raw);
+    storageWarn="";
+  }catch(err){
+    storageWarn="Storage full or blocked; export JSON to keep changes.";
+    $("#status").textContent=storageWarn;
+  }
 }
 function save(id,val){
   val?items[id]=val:delete items[id];
@@ -266,9 +277,11 @@ function resetAcctForm(){
 }
 function init(){
   try{
-    items=(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)));
+    const raw=localStorage.getItem(STORAGE_KEY)||localStorage.getItem("budget");
+    items=raw?JSON.parse(raw):(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)));
+    if(!raw)persist();
   }catch(e){items=(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)))}
-  const syncStatus=()=>{const base=storageWarn||"Session-only mode (not saved between visits).";$("#status").textContent=navigator.onLine===false?base+" (Offline)":base;};
+  const syncStatus=()=>{const base=storageWarn||"Saved locally on this device.";$("#status").textContent=navigator.onLine===false?base+" (Offline)":base;};
   syncStatus();
   addEventListener("online",syncStatus);
   addEventListener("offline",syncStatus);
@@ -276,13 +289,14 @@ function init(){
   document.querySelectorAll("form button").forEach(b=>b.disabled=false);
 }
 init();
+(()=>{const t=localStorage.getItem("summit.theme");if(t)document.documentElement.setAttribute("data-theme",t);})();
 
 $("#horizon").onchange=render;
 $("#themeBtn").onclick=()=>{
   const cur=document.documentElement.getAttribute("data-theme");
   const next=cur==="dark"?"light":"dark";
   document.documentElement.setAttribute("data-theme",next);
-// session-only theme
+localStorage.setItem("summit.theme",next);
 };
 
 
@@ -298,8 +312,7 @@ $("#exportMdBtn").onclick=()=>{
   acctEntries().forEach(([,x])=>lines.push(`- ${x.name} (${x.bank||"Unassigned bank"}, ${x.atype||"Account"}${x.last4?", ends "+x.last4:""}): ${gbp(balanceOf(x))} | APR ${x.apr||0}% ${x.freq||"none"}`));
   lines.push("","## Categories");
   cats().forEach(c=>lines.push(`- ${c.name}: ${gbp(c.limit)}`));
-  downloadFile(`summit-${ym}.md`,lines.join("
-"),"text/markdown");
+  downloadFile(`summit-${ym}.md`,lines.join("\\n"),"text/markdown");
 };
 $("#importBtn").onclick=()=>$("#importFile").click();
 $("#importFile").onchange=async e=>{
@@ -322,8 +335,8 @@ $("#importFile").onchange=async e=>{
 $("#restoreBtn").onclick=e=>{
   const btn=e.currentTarget;
   if(!btn.dataset.sure){btn.dataset.sure="1";btn.textContent="Confirm blank reset?";return;}
-  delete btn.dataset.sure;btn.textContent="Clear session";
-  items=(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)));persist();resetAcctForm();render();$("#status").textContent="Cleared session data.";
+  delete btn.dataset.sure;btn.textContent="Start blank";
+  items=(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)));persist();resetAcctForm();render();$("#status").textContent="Reset to blank state.";
 };
 $("#cancelEditBtn").onclick=resetAcctForm;
 
