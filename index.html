@@ -217,6 +217,10 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
       <button type="button" data-palette="sunset"><i class="swatch" style="background:#d95d39"></i>Sunset</button>
       <button type="button" data-palette="glacier"><i class="swatch" style="background:#2563eb"></i>Glacier</button>
     </div>
+    <div class="top" style="margin-top:.8rem;padding-top:.7rem;border-top:1px solid var(--line)">
+      <span><strong>Tracking mode</strong><br><span class="meta">Switch off budget targets for plain category/expense tracking.</span></span>
+      <button type="button" id="budgetModeBtn">Budgeting: On</button>
+    </div>
   </div>
 
   <h2>UK ISA allowance</h2>
@@ -284,7 +288,8 @@ const KEY = "summit.v2";
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const PALETTE = ["#1b7fa6", "#e8534a", "#15805d", "#d97706", "#6d28d9", "#0891b2", "#be185d"];
 
-let state = { accts: [], cats: [], bills: [], goals: [], tx: [], snapshots: [] };
+let state = { accts: [], cats: [], bills: [], goals: [], tx: [], snapshots: [], budgeting: true };
+const isBudgeting = () => state.budgeting !== false;
 let editingAcctId = null;
 
 const uid = p => p + "-" + Math.random().toString(36).slice(2, 8);
@@ -664,7 +669,12 @@ function renderMixChart(cats, spentByCat) {
 }
 
 function fields() {
-  const f = $("#spend").elements, t = f.type.value;
+  const f = $("#spend").elements;
+  const shiftRadio = f.type.length ? [...f.type].find(r => r.value === "shift") : null;
+  const shiftLabel = shiftRadio?.closest("label");
+  if (shiftLabel) shiftLabel.hidden = !isBudgeting();
+  if (!isBudgeting() && f.type.value === "shift") f.type.value = "tx";
+  const t = f.type.value;
   f.cat.hidden = !(t === "tx" || t === "shift");
   f.cat2.hidden = t !== "shift";
   f.acct.hidden = t === "shift";
@@ -678,15 +688,24 @@ function render() {
     worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth
   } = computeSummary();
 
+  const budgeting = isBudgeting();
   $("#month").textContent = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  $("#left").textContent = gbp(budgetTotal - spentTotal);
-  $("#left").className = spentTotal > budgetTotal ? "over" : "";
-  $("#sum").textContent = `left to spend. ${gbp(spentTotal)} spent of ${gbp(budgetTotal)}.`;
-
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const elapsedPct = Math.round((now.getDate() / daysInMonth) * 100);
-  const usedPct = budgetTotal > 0 ? Math.round((spentTotal / budgetTotal) * 100) : 0;
-  $("#pace").textContent = `Month pace: ${elapsedPct}% elapsed · ${usedPct}% of budget used`;
+  if (budgeting) {
+    $("#left").textContent = gbp(budgetTotal - spentTotal);
+    $("#left").className = spentTotal > budgetTotal ? "over" : "";
+    $("#sum").textContent = `left to spend. ${gbp(spentTotal)} spent of ${gbp(budgetTotal)}.`;
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const elapsedPct = Math.round((now.getDate() / daysInMonth) * 100);
+    const usedPct = budgetTotal > 0 ? Math.round((spentTotal / budgetTotal) * 100) : 0;
+    $("#pace").textContent = `Month pace: ${elapsedPct}% elapsed · ${usedPct}% of budget used`;
+  } else {
+    $("#left").textContent = gbp(spentTotal);
+    $("#left").className = "";
+    $("#sum").textContent = `spent this month. ${gbp(inTotal)} in · net ${inTotal - spentTotal >= 0 ? "+" : ""}${gbp(inTotal - spentTotal)}.`;
+    $("#pace").textContent = "Tracking only · budget targets off";
+  }
+  const modeBtn = $("#budgetModeBtn");
+  if (modeBtn) modeBtn.textContent = budgeting ? "Budgeting: On" : "Tracking only";
   $("#worth").textContent = gbp(worth);
   $("#worthSplit").textContent = `Cash ${gbp(cashWorth)} · Inv ${gbp(invValue)}`;
   $("#flowNet").textContent = `${inTotal - spentTotal >= 0 ? "+" : ""}${gbp(inTotal - spentTotal)}`;
@@ -723,6 +742,10 @@ function render() {
 
   $("#cats").innerHTML = cats.map(c => {
     const s = spentByCat[c.name] || 0;
+    if (!budgeting) {
+      const share = spentTotal > 0 ? Math.min(100, (s / spentTotal) * 100) : 0;
+      return `<div class="row"><div class="top"><span>${esc(c.name)}</span><span>${gbp(s)} <span class="meta" style="display:inline">${share.toFixed(0)}%</span> <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div><div class="bar"><i style="width:${share}%"></i></div></div>`;
+    }
     if (!c.hasLimit) {
       return `<div class="row"><div class="top"><span>${esc(c.name)} <span class="badge">No limit</span></span><span>${gbp(s)} spent <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div></div>`;
     }
@@ -923,7 +946,8 @@ $("#importFile").onchange = async e => {
       bills: Array.isArray(parsed.bills) ? parsed.bills : [],
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
       tx: Array.isArray(parsed.tx) ? parsed.tx : [],
-      snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : []
+      snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : [],
+      budgeting: parsed.budgeting !== false
     };
     resetAcctForm();
     persist();
@@ -941,7 +965,7 @@ $("#clearBtn").onclick = e => {
   if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Confirm delete?"; return; }
   delete b.dataset.sure; b.textContent = "Clear data";
   offerUndo("Data cleared");
-  state = { accts: [], cats: [], bills: [], goals: [], tx: [], snapshots: [] };
+  state = { accts: [], cats: [], bills: [], goals: [], tx: [], snapshots: [], budgeting: isBudgeting() };
   resetAcctForm();
   persist();
   render();
@@ -1195,6 +1219,10 @@ document.onclick = e => {
     if (editingTx === b.dataset.delTx) stopEdit();
     state.tx = state.tx.filter(t => t.id !== b.dataset.delTx);
     persist(); render();
+  } else if (b.id === "budgetModeBtn") {
+    state.budgeting = !isBudgeting();
+    persist(); fields(); render();
+    $("#status").textContent = isBudgeting() ? "Budgeting enabled." : "Switched to expense tracking only.";
   } else if (b.dataset.pay) {
     const bill = state.bills.find(x => x.id === b.dataset.pay);
     if (!bill) return;
