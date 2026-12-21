@@ -183,12 +183,14 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
   <div id="bills"></div>
   <form id="newbill">
     <select name="kind" aria-label="Payment type"><option value="tx">Money out</option><option value="in">Money in</option><option value="move">Transfer</option></select>
+    <select name="freq" aria-label="Frequency"><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="biweekly">Every 2 weeks</option><option value="yearly">Yearly</option></select>
     <select name="acct" aria-label="Account" required></select>
     <select name="to" aria-label="To account (transfers)" hidden></select>
     <select name="cat" aria-label="Category"></select>
     <input name="name" placeholder="Bill name" aria-label="Bill name" required>
     <input name="amt" type="number" step="0.01" min="0.01" placeholder="Amount (£)" aria-label="Bill amount" required>
-    <input name="day" type="number" min="1" max="31" placeholder="Day due" aria-label="Day due" required>
+    <input name="day" type="number" min="1" max="31" placeholder="Day due (1–31)" aria-label="Day due" required>
+    <input name="start" type="date" aria-label="Start date (for weekly/yearly)" hidden>
     <button type="submit">Add payment</button>
   </form>
 
@@ -336,18 +338,46 @@ function postAutomaticInterest() {
   return posted;
 }
 
+function billFreq(b) { return b.freq || "monthly"; }
+function stepBillDate(d, freq) {
+  const dt = new Date(d + "T00:00:00");
+  if (freq === "weekly") dt.setDate(dt.getDate() + 7);
+  else if (freq === "biweekly") dt.setDate(dt.getDate() + 14);
+  else if (freq === "yearly") dt.setFullYear(dt.getFullYear() + 1);
+  else {
+    const y = dt.getFullYear(), m = dt.getMonth() + 1;
+    const day = Math.min(dt.getDate(), new Date(y, m + 1, 0).getDate());
+    return today(new Date(y, m, day));
+  }
+  return today(dt);
+}
 function postRegular() {
+  const tToday = today();
   for (const b of state.bills) {
     const a = acctById(b.acct), to = acctById(b.to);
+    const freq = billFreq(b);
     if (!b.from || !a || a.status === "closed" || (b.kind === "move" && (!to || to.status === "closed"))) continue;
-    for (;;) {
-      const y = +b.from.slice(0, 4), m = +b.from.slice(5);
-      const date = today(new Date(y, m - 1, Math.min(b.day, new Date(y, m, 0).getDate())));
-      if (date > today()) break;
-      const entry = { id: `reg-${b.from}-${b.id}`, kind: b.kind, amt: b.amt, cat: b.kind === "tx" ? b.cat : "", acct: b.acct, to: b.kind === "move" ? b.to : "", note: b.name, date, createdAt: Date.now() };
-      if (!state.tx.some(t => t.id === entry.id)) { trackCost(entry); state.tx.push(entry); }
-      b.paid = b.from;
-      b.from = today(new Date(y, m, 1)).slice(0, 7);
+    if (freq === "monthly") {
+      for (;;) {
+        const y = +b.from.slice(0, 4), m = +b.from.slice(5);
+        const date = today(new Date(y, m - 1, Math.min(b.day, new Date(y, m, 0).getDate())));
+        if (date > tToday) break;
+        const entry = { id: `reg-${b.from}-${b.id}`, kind: b.kind, amt: b.amt, cat: b.kind === "tx" ? b.cat : "", acct: b.acct, to: b.kind === "move" ? b.to : "", note: b.name, date, createdAt: Date.now() };
+        if (!state.tx.some(t => t.id === entry.id)) { trackCost(entry); state.tx.push(entry); }
+        b.paid = b.from;
+        b.from = today(new Date(y, m, 1)).slice(0, 7);
+      }
+    } else {
+      let cur = b.nextDate || b.from;
+      if (cur.length === 7) cur += "-01";
+      let guard = 0;
+      while (cur <= tToday && guard++ < 520) {
+        const entry = { id: `reg-${cur}-${b.id}`, kind: b.kind, amt: b.amt, cat: b.kind === "tx" ? b.cat : "", acct: b.acct, to: b.kind === "move" ? b.to : "", note: b.name, date: cur, createdAt: Date.now() };
+        if (!state.tx.some(t => t.id === entry.id)) { trackCost(entry); state.tx.push(entry); }
+        b.paid = cur.slice(0, 7);
+        cur = stepBillDate(cur, freq);
+      }
+      b.nextDate = cur;
     }
   }
   persist();
@@ -356,11 +386,19 @@ function postRegular() {
 function renderReminders() {
   const items = [], start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   for (const b of state.bills) {
-    const dueIn = offset => new Date(now.getFullYear(), now.getMonth() + offset, Math.min(b.day, new Date(now.getFullYear(), now.getMonth() + offset + 1, 0).getDate()));
-    const due = dueIn(b.paid === ym ? 1 : 0), days = Math.round((due - start) / 864e5);
+    const freq = billFreq(b);
+    let due;
+    if (freq === "monthly") {
+      const dueIn = offset => new Date(now.getFullYear(), now.getMonth() + offset, Math.min(b.day, new Date(now.getFullYear(), now.getMonth() + offset + 1, 0).getDate()));
+      due = dueIn(b.paid === ym ? 1 : 0);
+    } else {
+      const baseStr = b.nextDate || b.from || today();
+      due = new Date((baseStr.length === 7 ? baseStr + "-01" : baseStr) + "T00:00:00");
+    }
+    const days = Math.round((due - start) / 864e5);
     if (days > 7) continue;
     const when = days < 0 ? "was due" : days === 0 ? "is due today," : "is due";
-    items.push(`<div class="top row" style="flex-wrap:wrap"><span>${esc(b.name)} (${gbp(b.amt)}) ${when} ${due.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>${!b.from && due.getMonth() === now.getMonth() ? `<button data-paid="${esc(b.id)}">Mark paid</button>` : ""}</div>`);
+    items.push(`<div class="top row" style="flex-wrap:wrap"><span>${esc(b.name)} (${gbp(b.amt)}) ${when} ${due.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>${!b.from && days <= 0 ? `<button data-paid="${esc(b.id)}">Mark paid</button>` : ""}</div>`);
   }
   for (const a of state.accts) {
     if (isInvestment(a) && a.status !== "closed" && a.valued && (start - new Date(a.valued + "T00:00")) / 864e5 >= 30)
@@ -694,7 +732,12 @@ function render() {
   }).join("") || "<p>No categories yet.</p>";
 
   const bills = [...state.bills].sort((a, b) => a.day - b.day);
-  $("#bills").innerHTML = bills.map(b => `<div class="top row"><span>${esc(b.name)}<br><small>Day ${esc(b.day)} · ${b.from ? "adds itself" : "reminder only"}</small></span><span>${gbp(b.amt)} ${b.from ? "" : `<button class="link" data-pay="${esc(b.id)}">Log</button>`}<button class="link" data-del-bill="${esc(b.id)}" aria-label="Delete bill">✕</button></span></div>`).join("") || "<p>No bills yet.</p>";
+  const freqLabel = { monthly: "Monthly", weekly: "Weekly", biweekly: "Every 2 wks", yearly: "Yearly" };
+  $("#bills").innerHTML = bills.map(b => {
+    const fr = billFreq(b);
+    const sched = fr === "monthly" ? `Day ${esc(b.day)}` : `${freqLabel[fr] || fr} · ${esc((b.nextDate || b.from || "").slice(0, 10))}`;
+    return `<div class="top row"><span>${esc(b.name)}<br><small>${sched} · ${b.from ? "adds itself" : "reminder only"}</small></span><span>${gbp(b.amt)} ${b.from ? "" : `<button class="link" data-pay="${esc(b.id)}">Log</button>`}<button class="link" data-del-bill="${esc(b.id)}" aria-label="Delete bill">✕</button></span></div>`;
+  }).join("") || "<p>No bills yet.</p>";
 
   $("#goals").innerHTML = state.goals.map(g => {
     const p = g.target > 0 ? Math.min(1, Math.max(0, g.saved / g.target)) : 0;
@@ -948,17 +991,30 @@ $("#newbill").onchange = () => {
   const r = $("#newbill").elements;
   r.to.hidden = r.kind.value !== "move";
   r.cat.hidden = r.kind.value !== "tx";
+  const isMonthly = r.freq.value === "monthly";
+  r.day.hidden = !isMonthly;
+  r.day.required = isMonthly;
+  r.start.hidden = isMonthly;
+  r.start.required = !isMonthly;
+  if (!isMonthly && !r.start.value) r.start.value = today();
 };
 $("#newbill").onsubmit = e => {
   e.preventDefault();
-  const f = e.target.elements, kind = f.kind.value, day = Number(f.day.value);
+  const f = e.target.elements, kind = f.kind.value, freq = f.freq.value || "monthly";
+  const day = freq === "monthly" ? Number(f.day.value) : 1;
   if (!f.acct.value || (kind === "move" && f.acct.value === f.to.value)) {
     $("#status").textContent = "Choose an account (two different ones for a transfer).";
     return;
   }
-  const later = day < now.getDate();
-  const from = later ? today(new Date(now.getFullYear(), now.getMonth() + 1, 1)).slice(0, 7) : ym;
-  state.bills.push({ id: uid("bill"), name: f.name.value.trim(), amt: Number(f.amt.value), day, kind, acct: f.acct.value, to: f.to.value, cat: f.cat.value, from, paid: later ? ym : "" });
+  if (freq === "monthly") {
+    const later = day < now.getDate();
+    const from = later ? today(new Date(now.getFullYear(), now.getMonth() + 1, 1)).slice(0, 7) : ym;
+    state.bills.push({ id: uid("bill"), name: f.name.value.trim(), amt: Number(f.amt.value), day, freq, kind, acct: f.acct.value, to: f.to.value, cat: f.cat.value, from, paid: later ? ym : "" });
+  } else {
+    const nextDate = f.start.value || today();
+    const from = nextDate.slice(0, 7);
+    state.bills.push({ id: uid("bill"), name: f.name.value.trim(), amt: Number(f.amt.value), day, freq, kind, acct: f.acct.value, to: f.to.value, cat: f.cat.value, from, nextDate, paid: "" });
+  }
   e.target.reset();
   $("#newbill").onchange();
   postRegular(); render();
