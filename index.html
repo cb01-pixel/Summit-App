@@ -46,6 +46,8 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 .chart-wrap svg{width:100%;height:auto;display:block}
 .legend{display:flex;flex-wrap:wrap;gap:.5rem .9rem;margin-top:.5rem;font-size:.84rem;color:var(--mute)}
 .legend i{display:inline-block;width:.65rem;height:.65rem;border-radius:50%;margin-right:.3rem;vertical-align:middle}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:.75rem 0}
+.toolbar{display:flex;flex-wrap:wrap;gap:.5rem}
 </style></head><body><main>
 <header class="peaks"><svg viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><path fill="#2d5f8f" d="M0 140L70 70l45 40 75-70 70 75 55-45 85 80v30H0z"/><path fill="#fff" d="M164 64l26-24 25 27-14-5-9 12-10-13zM51 89l19-19 22 20-15-3-7 10-7-9z"/><path fill="#cfe8f5" d="M0 165L120 100l80 50 110-55 90 55v30H0z"/><path style="fill:var(--bg)" d="M0 180v-20c130-35 250 25 400-5v25z"/><path fill="none" stroke="#e8334a" stroke-width="3" stroke-dasharray="7 5" d="M310 97c-40 20 30 30-30 45s10 25-60 36"/><path stroke="#fff" stroke-width="2" d="M190 40V14"/><path fill="#e8334a" d="M190 14l24 7-24 8z"/></svg><b>Summit</b></header>
 
@@ -61,12 +63,19 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 </nav>
 
 <section data-v="home">
-  <h2 id="worth"></h2>
-  <p id="flow"></p>
+  <div class="split">
+    <div class="panel" style="margin:0"><span class="meta">Net worth</span><strong id="worth" style="font-size:1.35rem"></strong><span id="worthSplit" class="meta"></span></div>
+    <div class="panel" style="margin:0"><span class="meta">This month</span><strong id="flowNet" style="font-size:1.35rem"></strong><span id="flow" class="meta"></span></div>
+  </div>
 
   <div class="panel chart-wrap">
     <div class="top"><strong>6-month cash flow</strong><small id="flowRange" class="meta"></small></div>
     <div id="flowChart"></div>
+  </div>
+
+  <div class="panel chart-wrap">
+    <div class="top"><strong>Investments vs cost</strong><small id="invSummary" class="meta"></small></div>
+    <div id="invChart"></div>
   </div>
 
   <h2>Quick add</h2>
@@ -140,21 +149,24 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
     <fieldset class="form-group">
       <legend>Core</legend>
       <input name="name" placeholder="Account name" aria-label="Account name" required>
-      <input name="bal" type="number" step="0.01" placeholder="Current balance (£)" aria-label="Current balance" required>
+      <input name="bal" type="number" step="0.01" placeholder="Current balance / value (£)" aria-label="Current balance or value" required>
       <select name="atype" aria-label="Account type">
-        <option value="">Type (optional)</option>
-        <option>Current</option>
-        <option>Savings</option>
-        <option>Credit card</option>
-        <option>Cash</option>
+        <option value="Current">Current</option>
+        <option value="Savings">Savings</option>
+        <option value="Investment">Investment</option>
+        <option value="Credit card">Credit card</option>
       </select>
+      <input name="cost" type="number" step="0.01" placeholder="Cost basis (£, investments)" aria-label="Cost basis for investments">
     </fieldset>
     <fieldset class="form-group">
-      <legend>Identity &amp; terms</legend>
-      <input name="bank" placeholder="Bank / provider (optional)" aria-label="Bank or provider">
+      <legend>Interest &amp; identity</legend>
+      <input name="bank" placeholder="Bank / provider" aria-label="Bank or provider">
       <input name="last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Last 4 digits" aria-label="Last 4 digits">
       <input name="apr" type="number" step="0.01" placeholder="APR / AER %" aria-label="APR or AER percentage">
-      <input name="limit" type="number" step="0.01" placeholder="Overdraft / credit limit (£)" aria-label="Overdraft or credit limit">
+      <select name="freq" aria-label="Auto interest frequency">
+        <option value="none">No auto interest</option>
+        <option value="monthly">Auto monthly interest</option>
+      </select>
     </fieldset>
     <fieldset class="form-group">
       <legend>Behaviour</legend>
@@ -162,18 +174,19 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
         <option value="active">Active</option>
         <option value="closed">Closed</option>
       </select>
-      <input name="note" placeholder="Note (optional)" aria-label="Account note">
-      <label class="check"><input type="checkbox" name="isa"> Tax-free / ISA</label>
+      <label class="check"><input type="checkbox" name="isa"> ISA</label>
       <label class="check"><input type="checkbox" name="netWorth" checked> Include in net worth</label>
     </fieldset>
     <button class="main" type="submit" id="saveAcctBtn">Add account</button>
     <button type="button" id="cancelAcctBtn" hidden>Cancel</button>
   </form>
 
-  <h2>Data</h2>
-  <div class="panel top">
-    <span>Delete all local data</span>
+  <h2>Backup &amp; reset</h2>
+  <div class="panel toolbar">
+    <button type="button" id="exportBtn">Export JSON</button>
+    <button type="button" id="importBtn">Import JSON</button>
     <button type="button" id="clearBtn">Clear data</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
   </div>
 </section>
 
@@ -189,16 +202,16 @@ const ym = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0")
 const KEY = "summit.v2";
 const PALETTE = ["#1b7fa6", "#e8334a", "#15805d", "#d97706", "#6d28d9", "#0891b2", "#be185d"];
 
-let state = { accts: [], cats: [], bills: [], goals: [], tx: [] };
+let state = { accts: [], cats: [], bills: [], goals: [], tx: [], snapshots: [] };
 let editingAcctId = null;
 
 const uid = p => p + "-" + Math.random().toString(36).slice(2, 8);
 const acctById = id => state.accts.find(a => a.id === id);
 const includesNetWorth = a => a.netWorth !== false;
+const isInvestment = a => a.atype === "Investment";
 
 function persist() {
   localStorage.setItem(KEY, JSON.stringify(state));
-  $("#status").textContent = "Saved locally.";
 }
 
 function monthKeys(count = 6) {
@@ -209,6 +222,45 @@ function monthKeys(count = 6) {
     out.push({ key, label: d.toLocaleDateString("en-GB", { month: "short" }) });
   }
   return out;
+}
+
+function postAutomaticInterest() {
+  let posted = 0;
+  for (const a of state.accts) {
+    if ((a.status || "active") === "closed") continue;
+    if (a.freq !== "monthly") continue;
+    const apr = Number(a.apr) || 0;
+    if (!apr) continue;
+    const txId = `int-${ym}-${a.id}`;
+    if (state.tx.some(t => t.id === txId)) continue;
+
+    const spent = state.tx.reduce((s, t) => {
+      const v = Number(t.amt) || 0;
+      if (t.kind === "tx" && t.acct === a.id) return s + v;
+      if (t.kind === "in" && t.acct === a.id) return s - v;
+      if (t.kind === "move") return s + (t.acct === a.id ? v : 0) - (t.to === a.id ? v : 0);
+      return s;
+    }, 0);
+    const bal = Number(a.base || 0) - spent;
+    if (!bal) continue;
+    const delta = Number((bal * (apr / 100) / 12).toFixed(2));
+    if (!delta) continue;
+
+    state.tx.push({
+      id: txId,
+      kind: "interest",
+      amt: delta,
+      cat: "",
+      acct: a.id,
+      to: "",
+      note: `Auto interest (${apr}%)`,
+      date: ym,
+      createdAt: Date.now()
+    });
+    posted++;
+  }
+  if (posted) persist();
+  return posted;
 }
 
 function computeSummary() {
@@ -234,6 +286,9 @@ function computeSummary() {
       spentByAcct.set(t.acct, (spentByAcct.get(t.acct) || 0) - v);
       mb.in += v;
       if (mKey === ym) monthTx.push(t);
+    } else if (t.kind === "interest") {
+      spentByAcct.set(t.acct, (spentByAcct.get(t.acct) || 0) - v);
+      if (mKey === ym) monthTx.push(t);
     } else if (t.kind === "move") {
       spentByAcct.set(t.acct, (spentByAcct.get(t.acct) || 0) + v);
       spentByAcct.set(t.to, (spentByAcct.get(t.to) || 0) - v);
@@ -253,13 +308,21 @@ function computeSummary() {
 
   const cats = state.cats.map(c => ({ ...c, eff: Number(c.limit) + (shifted.get(c.name) || 0) }));
   const acctBalances = new Map();
-  let worth = 0;
+  let worth = 0, cashWorth = 0, invValue = 0, invCost = 0;
   const activeAccts = [];
 
   for (const a of state.accts) {
     const bal = Number(a.base || 0) - (spentByAcct.get(a.id) || 0);
     acctBalances.set(a.id, bal);
-    if (includesNetWorth(a)) worth += bal;
+    if (includesNetWorth(a)) {
+      worth += bal;
+      if (isInvestment(a)) {
+        invValue += bal;
+        invCost += Number(a.cost ?? bal) || 0;
+      } else {
+        cashWorth += bal;
+      }
+    }
     if ((a.status || "active") !== "closed") activeAccts.push(a);
   }
 
@@ -268,14 +331,27 @@ function computeSummary() {
   const spentTotal = curMonth.out;
   const inTotal = curMonth.in;
 
-  return { monthTx, cats, spentByCat, budgetTotal, spentTotal, inTotal, worth, acctBalances, activeAccts, byMonth };
+  return {
+    monthTx, cats, spentByCat, budgetTotal, spentTotal, inTotal,
+    worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth
+  };
+}
+
+function recordSnapshot(worth, invValue, invCost) {
+  if (!Array.isArray(state.snapshots)) state.snapshots = [];
+  const existing = state.snapshots.find(s => s.ym === ym);
+  const entry = { ym, worth, invValue, invCost };
+  if (existing) Object.assign(existing, entry);
+  else state.snapshots.push(entry);
+  state.snapshots = state.snapshots.slice(-12);
+  persist();
 }
 
 function renderFlowChart(byMonth) {
   const months = monthKeys(6);
   const series = months.map(m => ({ ...m, ...(byMonth.get(m.key) || { in: 0, out: 0 }) }));
   const maxVal = Math.max(1, ...series.flatMap(s => [s.in, s.out]));
-  const w = 480, h = 150, padL = 8, padR = 8, padT = 14, padB = 26;
+  const w = 480, h = 140, padL = 8, padR = 8, padT = 12, padB = 24;
   const plotH = h - padT - padB;
   const slot = (w - padL - padR) / series.length;
   const barW = Math.min(18, slot * 0.28);
@@ -287,20 +363,36 @@ function renderFlowChart(byMonth) {
     return `
       <rect x="${(cx - barW - 2).toFixed(1)}" y="${(padT + plotH - inH).toFixed(1)}" width="${barW.toFixed(1)}" height="${inH.toFixed(1)}" rx="3" fill="var(--ok)" opacity=".9"/>
       <rect x="${(cx + 2).toFixed(1)}" y="${(padT + plotH - outH).toFixed(1)}" width="${barW.toFixed(1)}" height="${outH.toFixed(1)}" rx="3" fill="#e8334a" opacity=".9"/>
-      <text x="${cx.toFixed(1)}" y="${h - 7}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">${esc(s.label)}</text>
+      <text x="${cx.toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">${esc(s.label)}</text>
     `;
   }).join("");
 
   $("#flowRange").textContent = `${months[0].label}–${months[months.length - 1].label}`;
   $("#flowChart").innerHTML = `
-    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="6-month money in versus money out bar chart">
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="6-month money in versus money out">
       <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="currentColor" stroke-opacity=".2"/>
       ${bars}
     </svg>
-    <div class="legend">
-      <span><i style="background:var(--ok)"></i>In</span>
-      <span><i style="background:#e8334a"></i>Out</span>
-    </div>
+    <div class="legend"><span><i style="background:var(--ok)"></i>In</span><span><i style="background:#e8334a"></i>Out</span></div>
+  `;
+}
+
+function renderInvChart(invValue, invCost) {
+  if (!invValue && !invCost) {
+    $("#invSummary").textContent = "No investments";
+    $("#invChart").innerHTML = `<p>Add an Investment account in Settings to track value vs cost.</p>`;
+    return;
+  }
+  const diff = invValue - invCost;
+  const pct = invCost ? ((diff / Math.abs(invCost)) * 100).toFixed(1) : "0.0";
+  $("#invSummary").textContent = `${diff >= 0 ? "+" : ""}${gbp(diff)} (${diff >= 0 ? "+" : ""}${pct}%)`;
+
+  const maxV = Math.max(1, invValue, invCost);
+  const vPct = Math.min(100, (invValue / maxV) * 100);
+  const cPct = Math.min(100, (invCost / maxV) * 100);
+  $("#invChart").innerHTML = `
+    <div class="row" style="margin:.4rem 0"><div class="top"><span>Value</span><span>${gbp(invValue)}</span></div><div class="bar"><i style="width:${vPct}%;background:var(--go)"></i></div></div>
+    <div class="row" style="margin:.4rem 0"><div class="top"><span>Cost basis</span><span>${gbp(invCost)}</span></div><div class="bar"><i style="width:${cPct}%;background:var(--mute);background-image:none"></i></div></div>
   `;
 }
 
@@ -309,32 +401,22 @@ function renderMixChart(cats, spentByCat) {
     .map(c => ({ name: c.name, val: spentByCat[c.name] || 0 }))
     .filter(x => x.val > 0)
     .sort((a, b) => b.val - a.val);
-
   const total = entries.reduce((s, x) => s + x.val, 0);
   if (!total) {
-    $("#mixChart").innerHTML = `<p>Log some spending this month to see your category mix.</p>`;
+    $("#mixChart").innerHTML = `<p>Log spending this month to see category mix.</p>`;
     $("#mixLegend").innerHTML = "";
     return;
   }
-
   let offset = 0;
   const segs = entries.map((x, i) => {
     const pct = (x.val / total) * 100;
     const color = PALETTE[i % PALETTE.length];
-    const seg = `<rect x="${offset.toFixed(2)}" y="0" width="${pct.toFixed(2)}" height="18" fill="${color}"/>`;
+    const rect = `<rect x="${offset.toFixed(2)}" y="0" width="${pct.toFixed(2)}" height="18" fill="${color}"/>`;
     offset += pct;
-    return { ...x, color, seg };
+    return { ...x, color, rect };
   });
-
-  $("#mixChart").innerHTML = `
-    <svg viewBox="0 0 100 18" preserveAspectRatio="none" role="img" aria-label="Spending mix across categories">
-      <clipPath id="mixClip"><rect x="0" y="0" width="100" height="18" rx="9"/></clipPath>
-      <g clip-path="url(#mixClip)">${segs.map(s => s.seg).join("")}</g>
-    </svg>
-  `;
-  $("#mixLegend").innerHTML = segs.map(s =>
-    `<span><i style="background:${s.color}"></i>${esc(s.name)} ${gbp(s.val)}</span>`
-  ).join("");
+  $("#mixChart").innerHTML = `<svg viewBox="0 0 100 18" preserveAspectRatio="none" role="img" aria-label="Category spending mix"><clipPath id="mixClip"><rect x="0" y="0" width="100" height="18" rx="9"/></clipPath><g clip-path="url(#mixClip)">${segs.map(s => s.rect).join("")}</g></svg>`;
+  $("#mixLegend").innerHTML = segs.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)} ${gbp(s.val)}</span>`).join("");
 }
 
 function fields() {
@@ -347,16 +429,22 @@ function fields() {
 $("#spend").onchange = fields;
 
 function render() {
-  const { monthTx, cats, spentByCat, budgetTotal, spentTotal, inTotal, worth, acctBalances, activeAccts, byMonth } = computeSummary();
+  const {
+    monthTx, cats, spentByCat, budgetTotal, spentTotal, inTotal,
+    worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth
+  } = computeSummary();
 
   $("#month").textContent = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   $("#left").textContent = gbp(budgetTotal - spentTotal);
   $("#left").className = spentTotal > budgetTotal ? "over" : "";
   $("#sum").textContent = `left to spend. ${gbp(spentTotal)} spent of ${gbp(budgetTotal)}.`;
-  $("#worth").textContent = "Net worth " + gbp(worth);
-  $("#flow").textContent = `This month: ${gbp(inTotal)} in, ${gbp(spentTotal)} out.`;
+  $("#worth").textContent = gbp(worth);
+  $("#worthSplit").textContent = `Cash ${gbp(cashWorth)} · Inv ${gbp(invValue)}`;
+  $("#flowNet").textContent = `${inTotal - spentTotal >= 0 ? "+" : ""}${gbp(inTotal - spentTotal)}`;
+  $("#flow").textContent = `${gbp(inTotal)} in · ${gbp(spentTotal)} out`;
 
   renderFlowChart(byMonth);
+  renderInvChart(invValue, invCost);
   renderMixChart(cats, spentByCat);
 
   const f = $("#spend").elements;
@@ -391,9 +479,9 @@ function render() {
   $("#list").innerHTML = [...monthTx].reverse().map(t => {
     const a1 = acctById(t.acct)?.name || "";
     const a2 = acctById(t.to)?.name || "";
-    const title = t.note || { tx: t.cat, in: "Money in", move: "Account move", shift: "Budget move" }[t.kind];
+    const title = t.note || { tx: t.cat, in: "Money in", interest: "Interest", move: "Account move", shift: "Budget move" }[t.kind];
     const detail = t.kind === "move" ? `${a1} → ${a2}` : t.kind === "shift" ? `${t.cat} → ${t.to}` : [t.cat, a1].filter(Boolean).join(", ");
-    const sign = t.kind === "in" ? "+" : t.kind === "tx" ? "−" : "";
+    const sign = (t.kind === "in" || t.kind === "interest") ? "+" : t.kind === "tx" ? "−" : "";
     return `<div class="top row"><span>${esc(title)}<br><small>${esc(detail)}</small></span><span>${sign}${gbp(t.amt)} <button class="link" data-del-tx="${esc(t.id)}" aria-label="Delete entry">✕</button></span></div>`;
   }).join("") || "<p>Nothing logged this month.</p>";
 
@@ -404,9 +492,8 @@ function render() {
       a.bank,
       a.atype,
       a.last4 && `•••• ${a.last4}`,
-      Number(a.apr) ? `${a.apr}% APR/AER` : "",
-      Number(a.limit) ? `limit ${gbp(a.limit)}` : "",
-      a.note
+      Number(a.apr) ? `${a.apr}%${a.freq === "monthly" ? " auto/mo" : ""}` : "",
+      isInvestment(a) && a.cost != null ? `cost ${gbp(a.cost)}` : ""
     ].filter(Boolean).join(" · ");
     const badges = [
       a.isa ? `<span class="badge">ISA</span>` : "",
@@ -418,6 +505,7 @@ function render() {
 
   const theme = document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   $("#themeLabel").textContent = "Theme: " + theme;
+  recordSnapshot(worth, invValue, invCost);
 }
 
 function resetAcctForm() {
@@ -445,14 +533,50 @@ $("#themeBtn").onclick = () => {
   render();
 };
 
+$("#exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `summit-${ym}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $("#status").textContent = "Exported JSON.";
+};
+
+$("#importBtn").onclick = () => $("#importFile").click();
+$("#importFile").onchange = async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    if (!parsed || typeof parsed !== "object") throw new Error("bad");
+    state = {
+      accts: Array.isArray(parsed.accts) ? parsed.accts : [],
+      cats: Array.isArray(parsed.cats) ? parsed.cats : [],
+      bills: Array.isArray(parsed.bills) ? parsed.bills : [],
+      goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+      tx: Array.isArray(parsed.tx) ? parsed.tx : [],
+      snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : []
+    };
+    resetAcctForm();
+    persist();
+    postAutomaticInterest();
+    render();
+    $("#status").textContent = "Imported backup.";
+  } catch (_) {
+    $("#status").textContent = "Invalid JSON backup.";
+  }
+  e.target.value = "";
+};
+
 $("#clearBtn").onclick = e => {
   const b = e.currentTarget;
   if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Confirm delete?"; return; }
   delete b.dataset.sure; b.textContent = "Clear data";
-  state = { accts: [], cats: [], bills: [], goals: [], tx: [] };
+  state = { accts: [], cats: [], bills: [], goals: [], tx: [], snapshots: [] };
   resetAcctForm();
   persist();
   render();
+  $("#status").textContent = "Cleared local data.";
 };
 
 $("#newacct").onsubmit = e => {
@@ -460,13 +584,13 @@ $("#newacct").onsubmit = e => {
   const f = e.target.elements;
   const name = f.name.value.trim();
   const bal = Number(f.bal.value);
+  const atype = f.atype.value || "Current";
+  const cost = f.cost.value === "" ? null : Number(f.cost.value);
   const bank = f.bank.value.trim();
-  const atype = f.atype.value;
   const last4 = f.last4.value.trim();
   const apr = Number(f.apr.value) || 0;
-  const limit = Number(f.limit.value) || 0;
+  const freq = f.freq.value || "none";
   const status = f.status.value || "active";
-  const note = f.note.value.trim();
   const isa = !!f.isa.checked;
   const netWorth = !!f.netWorth.checked;
   if (!name) return;
@@ -477,15 +601,18 @@ $("#newacct").onsubmit = e => {
       const { acctBalances } = computeSummary();
       const curBal = acctBalances.get(a.id) ?? Number(a.base || 0);
       a.base = Number(a.base || 0) + (bal - curBal);
-      a.name = name; a.bank = bank; a.atype = atype; a.last4 = last4;
-      a.apr = apr; a.limit = limit; a.status = status; a.note = note; a.isa = isa; a.netWorth = netWorth;
+      a.name = name; a.atype = atype; a.cost = cost; a.bank = bank;
+      a.last4 = last4; a.apr = apr; a.freq = freq; a.status = status;
+      a.isa = isa; a.netWorth = netWorth;
     }
   } else {
-    state.accts.push({ id: uid("acct"), name, base: bal, bank, atype, last4, apr, limit, status, note, isa, netWorth });
+    state.accts.push({ id: uid("acct"), name, base: bal, atype, cost, bank, last4, apr, freq, status, isa, netWorth });
   }
   resetAcctForm();
   persist();
+  postAutomaticInterest();
   render();
+  $("#status").textContent = "Saved account.";
 };
 $("#cancelAcctBtn").onclick = resetAcctForm;
 
@@ -511,6 +638,7 @@ $("#spend").onsubmit = e => {
   f.amt.value = ""; f.note.value = "";
   persist();
   render();
+  $("#status").textContent = "Logged entry.";
 };
 
 $("#newcat").onsubmit = e => {
@@ -520,16 +648,14 @@ $("#newcat").onsubmit = e => {
   if (existing) existing.limit = limit;
   else state.cats.push({ id: uid("cat"), name, limit });
   e.target.reset();
-  persist();
-  render();
+  persist(); render();
 };
 $("#newbill").onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements;
   state.bills.push({ id: uid("bill"), name: f.name.value.trim(), amt: Number(f.amt.value), day: Number(f.day.value) });
   e.target.reset();
-  persist();
-  render();
+  persist(); render();
 };
 $("#newgoal").onsubmit = e => {
   e.preventDefault();
@@ -538,8 +664,7 @@ $("#newgoal").onsubmit = e => {
   if (existing) { existing.target = target; existing.saved = saved; }
   else state.goals.push({ id: uid("goal"), name, target, saved });
   e.target.reset();
-  persist();
-  render();
+  persist(); render();
 };
 
 document.onclick = e => {
@@ -553,13 +678,13 @@ document.onclick = e => {
     const f = $("#newacct").elements;
     f.name.value = a.name;
     f.bal.value = (acctBalances.get(a.id) ?? Number(a.base || 0)).toFixed(2);
+    f.atype.value = a.atype || "Current";
+    f.cost.value = a.cost ?? "";
     f.bank.value = a.bank || "";
-    f.atype.value = a.atype || "";
     f.last4.value = a.last4 || "";
     f.apr.value = a.apr || "";
-    f.limit.value = a.limit || "";
+    f.freq.value = a.freq || "none";
     f.status.value = a.status || "active";
-    f.note.value = a.note || "";
     f.isa.checked = !!a.isa;
     f.netWorth.checked = includesNetWorth(a);
     $("#saveAcctBtn").textContent = "Update account";
@@ -597,7 +722,9 @@ document.onclick = e => {
     const raw = localStorage.getItem(KEY);
     if (raw) state = { ...state, ...JSON.parse(raw) };
   } catch (_) {}
+  const posted = postAutomaticInterest();
   show();
   render();
+  $("#status").textContent = posted ? `Posted ${posted} automatic interest entry for ${ym}.` : "Saved locally.";
 })();
 </script></body></html>
