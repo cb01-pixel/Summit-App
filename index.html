@@ -853,16 +853,19 @@ function renderMixChart(cats, spentByCat) {
     $("#mixLegend").innerHTML = "";
     return;
   }
+  const r = 64, cx = 110, cy = 84, circ = 2 * Math.PI * r;
   let offset = 0;
   const segs = entries.map((x, i) => {
-    const pct = (x.val / total) * 100;
+    const frac = x.val / total;
+    const len = frac * circ;
     const color = PALETTE[i % PALETTE.length];
-    const rect = `<rect x="${offset.toFixed(2)}" y="2" width="${pct.toFixed(2)}" height="16" fill="${color}"/>`;
-    offset += pct;
-    return { ...x, color, rect };
+    const dash = `${len.toFixed(2)} ${(circ - len).toFixed(2)}`;
+    const circle = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="26" stroke-dasharray="${dash}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"/>`;
+    offset += len;
+    return { ...x, color, circle, pct: Math.round(frac * 100) };
   });
-  $("#mixChart").innerHTML = `<svg viewBox="0 0 100 22" preserveAspectRatio="none" role="img" aria-label="Category spending mix"><clipPath id="mixClip"><rect x="0" y="2" width="100" height="16" rx="8"/></clipPath><g clip-path="url(#mixClip)">${segs.map(s => s.rect).join("")}</g><path d="M0 21L22 15l23 4L74 11l26 7" fill="none" stroke="var(--ink)" stroke-opacity=".28" stroke-width="1" stroke-dasharray="3 2"/></svg>`;
-  $("#mixLegend").innerHTML = segs.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)} ${gbp(s.val)}</span>`).join("");
+  $("#mixChart").innerHTML = `<svg viewBox="0 0 220 168" style="max-width:16rem;margin:auto;display:block" role="img" aria-label="Category spending mix donut chart">${segs.map(s => s.circle).join("")}<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">Spent</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">${esc(gbp(total))}</text></svg>`;
+  $("#mixLegend").innerHTML = segs.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)} ${gbp(s.val)} (${s.pct}%)</span>`).join("");
 }
 
 function fields() {
