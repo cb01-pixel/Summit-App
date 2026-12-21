@@ -5,417 +5,188 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Summit">
-<meta name="claude:search" content="Summit is a mountain-themed personal finance app. Track bank accounts and net worth, log money in and out, set a monthly budget, and keep a list of bills and savings goals.">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#edf6fa;--card:#fff;--ink:#11324d;--mute:#4f6b80;--line:#c6dce8;--go:#1b7fa6;--over:#b83250;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b1a2a;--card:#132940;--ink:#e6f4fb;--mute:#96b4ca;--line:#274661;--go:#6fd0ee;--over:#ff8095}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0b1a2a;--card:#132940;--ink:#e6f4fb;--mute:#96b4ca;--line:#274661;--go:#6fd0ee;--over:#ff8095}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+:root{color-scheme:light;--bg:#edf6fa;--card:#fff;--ink:#11324d;--mute:#4f6b80;--line:#c6dce8;--over:#b83250;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b1a2a;--card:#132940;--ink:#e6f4fb;--mute:#96b4ca;--line:#274661;--over:#ff8095}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b1a2a;--card:#132940;--ink:#e6f4fb;--mute:#96b4ca;--line:#274661;--over:#ff8095}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Bricolage Grotesque",system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif}
 main{max-width:34rem;margin:auto;padding:1.5rem 1rem 3rem}
-h1{font-size:clamp(3rem,16vw,5rem);font-weight:800;margin:0;line-height:1;letter-spacing:-.03em}
-h2{font-size:1.1rem;margin:2rem 0 .5rem}
-p{color:var(--mute);margin:.25rem 0}
-form{display:flex;flex-wrap:wrap;gap:.5rem}
+h1{margin:0;font-size:2rem;letter-spacing:-.02em}
+p{color:var(--mute);margin:.35rem 0}
+form{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
 input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:.5rem;padding:.6rem;min-width:0}
-input,select{flex:1 1 7rem}input[type=radio]{flex:none}
+input,select{flex:1 1 8rem}
 button{cursor:pointer}
-.main{background:var(--ink);color:var(--bg);font-weight:600}
-.row{margin:.9rem 0}.top{display:flex;justify-content:space-between;gap:.5rem;align-items:center}
-.bar{height:.8rem;background:var(--line);border-radius:1rem;overflow:hidden;margin-top:.3rem}
-.bar i{display:block;height:100%;background:var(--go)}
-.over{color:var(--over)}.over i{background:var(--over)}
-nav a{color:var(--ink)}
-.peaks{height:11rem;position:relative;margin-bottom:1rem;border-radius:1.2rem;overflow:hidden;background:radial-gradient(circle at 82% 22%,#fff 0 1.1rem,#ffffff33 1.2rem 1.8rem,transparent 1.9rem),linear-gradient(#06142b,#1b4f86 55%,#f2a07b)}
-.peaks svg{position:absolute;inset:0;width:100%;height:100%}
-.peaks b{position:absolute;left:1rem;top:.6rem;color:#fff;font:italic 800 2.8rem/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;text-shadow:3px 3px 0 #e8334a}
-nav a{text-decoration:none;border:1px solid var(--line);background:var(--card);border-radius:2rem;padding:.4rem .8rem}
-nav a::before{content:"◆ ";color:var(--go)}
-.main{background:#e8334a;color:#fff;border-color:#e8334a}
-.bar i{border-radius:1rem;background-image:repeating-linear-gradient(115deg,#ffffff40 0 6px,transparent 6px 14px)}
-h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:800}h2{font-size:1.5rem;text-transform:uppercase}
+.main{background:#e8334a;color:#fff;border-color:#e8334a;font-weight:600}
+.toolbar{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.85rem}
+.acct{border:1px solid var(--line);background:var(--card);border-radius:.85rem;padding:.85rem;margin:.75rem 0;display:flex;justify-content:space-between;gap:.75rem;align-items:flex-start}
+.meta{color:var(--mute);font-size:.9rem;margin-top:.2rem}
+.over{color:var(--over)}
+.total{border-top:2px solid var(--line);padding-top:.75rem;margin-top:1rem;display:flex;justify-content:space-between;font-weight:700;font-size:1.15rem}
 .link{border:0;background:none;color:var(--mute);padding:.2rem .4rem}
-.toolbar{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
-.toolbar button{font-size:.9rem;padding:.45rem .75rem}
-.bank-card{border:1px solid var(--line);background:var(--card);border-radius:.9rem;padding:.85rem;margin:.75rem 0}
-.bank-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;cursor:pointer;font-weight:700}
-.bank-body{margin-top:.65rem;padding-top:.65rem;border-top:1px solid var(--line)}
-.badge{display:inline-block;font-size:.78rem;padding:.15rem .45rem;border-radius:999px;border:1px solid var(--line);color:var(--mute);margin-left:.35rem}
-.forecast-box{border:1px solid var(--line);background:var(--card);border-radius:.9rem;padding:.85rem;margin-top:1rem}
 </style></head><body><main>
-<header class="peaks"><svg viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><path fill="#2d5f8f" d="M0 140L70 70l45 40 75-70 70 75 55-45 85 80v30H0z"/><path fill="#fff" d="M164 64l26-24 25 27-14-5-9 12-10-13zM51 89l19-19 22 20-15-3-7 10-7-9z"/><path fill="#cfe8f5" d="M0 165L120 100l80 50 110-55 90 55v30H0z"/><path style="fill:var(--bg)" d="M0 180v-20c130-35 250 25 400-5v25z"/><path fill="none" stroke="#e8334a" stroke-width="3" stroke-dasharray="7 5" d="M310 97c-40 20 30 30-30 45s10 25-60 36"/><path stroke="#fff" stroke-width="2" d="M190 40V14"/><path fill="#e8334a" d="M190 14l24 7-24 8z"/></svg><b>Summit</b></header>
-<p id="month"></p>
-<h1 id="left">…</h1>
-<p id="sum">Loading your budget</p>
-<nav style="display:flex;flex-wrap:wrap;gap:1rem;margin-top:1rem"><a href="#home">Overview</a><a href="#accounts">Accounts</a><a href="#budget">Budget</a><a href="#plans">Bills and goals</a></nav>
+<h1>Summit</h1>
 <div class="toolbar">
   <button type="button" id="themeBtn">Toggle theme</button>
-  <button type="button" id="exportJsonBtn">Export JSON</button>
-  <button type="button" id="exportMdBtn">Export Markdown</button>
-  <button type="button" id="importBtn">Import JSON / MD</button>
-  <button type="button" id="restoreBtn">Start blank</button>
-  <input type="file" id="importFile" accept=".json,.md,.txt" hidden>
+  <button type="button" id="clearBtn">Start blank</button>
 </div>
-<section data-v="accounts">
-<h2>Bank accounts</h2><div id="accts"></div>
-<form id="newacct">
-<input name="name" placeholder="Account name" aria-label="Account name" required>
-<input name="bal" type="number" step="0.01" placeholder="Balance now (£)" aria-label="Balance now" required>
-<input name="bank" placeholder="Bank (optional)" aria-label="Bank">
-<select name="atype" aria-label="Account type"><option value="">Type (optional)</option><option>Current</option><option>Savings</option><option>Credit card</option><option>Cash</option></select>
-<input name="last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Last 4 digits" aria-label="Last 4 digits">
-<input name="apr" type="number" step="0.01" placeholder="APR / AER %" aria-label="Interest rate">
-<select name="freq" aria-label="Compounding frequency"><option value="none">No interest</option><option value="monthly">Monthly</option><option value="daily">Daily</option><option value="annual">Annual</option></select>
-<select name="imode" aria-label="Interest mode"><option value="auto">Auto (credit/debit)</option><option value="credit">Credit only</option><option value="debit">Debit only</option></select>
-<label style="display:flex;align-items:center;gap:.35rem;font-size:.9rem"><input type="checkbox" name="taxFree"> Tax-free / ISA</label>
-<input name="info" placeholder="Note, e.g. overdraft limit" aria-label="Account note">
-<button class="main" type="submit" id="saveAcctBtn" disabled>Save account</button>
-<button type="button" id="cancelEditBtn" hidden>Cancel</button>
+<form id="acctForm">
+  <input name="name" placeholder="Account name" aria-label="Account name" required>
+  <input name="bal" type="number" step="0.01" placeholder="Balance (£)" aria-label="Balance" required>
+  <input name="bank" placeholder="Bank (optional)" aria-label="Bank">
+  <select name="atype" aria-label="Account type">
+    <option value="">Type (optional)</option>
+    <option>Current</option>
+    <option>Savings</option>
+    <option>Credit card</option>
+    <option>Cash</option>
+  </select>
+  <input name="info" placeholder="Note (optional)" aria-label="Note">
+  <button class="main" type="submit" id="saveBtn">Add account</button>
+  <button type="button" id="cancelBtn" hidden>Cancel</button>
 </form>
-<p>Use an existing name to update its balance, or tap Edit on any account.</p>
-<div class="forecast-box">
-  <div class="top">
-    <strong>Interest &amp; forecast</strong>
-    <select id="horizon" aria-label="Forecast horizon" style="flex:0 0 auto">
-      <option value="1">1 month</option>
-      <option value="3">3 months</option>
-      <option value="6">6 months</option>
-      <option value="12" selected>12 months</option>
-    </select>
-  </div>
-  <p id="forecastSummary"></p>
-  <div class="toolbar">
-    <button type="button" id="postInterestBtn">Post monthly interest</button>
-  </div>
-</div>
-</section><section data-v="home">
-<h2 id="worth"></h2><p id="flow"></p>
-<h2>Quick add</h2>
-<form id="spend">
-<div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:1rem"><label><input type="radio" name="type" value="tx" checked> Out</label><label><input type="radio" name="type" value="in"> In</label><label><input type="radio" name="type" value="move"> Move accounts</label><label><input type="radio" name="type" value="shift"> Move budget</label></div>
-<input name="amt" type="number" step="0.01" min="0.01" placeholder="Amount (£)" aria-label="Amount" required>
-<select name="cat" aria-label="Category"></select>
-<select name="acct" aria-label="Account"></select>
-<select name="to" aria-label="To account" hidden></select>
-<select name="cat2" aria-label="To category" hidden></select>
-<input name="note" placeholder="Note (optional)" aria-label="Note">
-<button class="main" disabled>Add</button>
-</form>
-<p id="warn" class="over" role="alert"></p>
-</section><section data-v="budget">
-<h2>Categories</h2><div id="cats"></div>
-<form id="newcat">
-<input name="name" placeholder="Category name" aria-label="Category name" required>
-<input name="limit" type="number" min="0" step="1" placeholder="Monthly limit (£)" aria-label="Monthly limit" required>
-<button disabled>Save category</button>
-</form>
-<p>Use an existing name to change its limit.</p>
-</section><section data-v="home">
-<h2>This month</h2><div id="list"></div>
-</section><section data-v="plans">
-<h2>Monthly bills</h2><div id="bills"></div>
-<form id="newbill"><input name="name" placeholder="Bill name" aria-label="Bill name" required><input name="amt" type="number" step="0.01" min="0.01" placeholder="Amount (£)" aria-label="Bill amount" required><input name="day" type="number" min="1" max="31" placeholder="Day due" aria-label="Day due" required><button disabled>Add bill</button></form>
-<h2>Savings goals</h2><div id="goals"></div>
-<form id="newgoal"><input name="name" placeholder="Goal name" aria-label="Goal name" required><input name="target" type="number" min="1" step="0.01" placeholder="Target (£)" aria-label="Target" required><input name="saved" type="number" min="0" step="0.01" placeholder="Saved so far (£)" aria-label="Saved so far" required><button disabled>Save goal</button></form>
-<p>Use an existing goal name to update it.</p>
-</section>
+<div id="list"></div>
 <p id="status" role="status"></p>
 </main>
 <script>
 const $=s=>document.querySelector(s);
+const STORAGE_KEY="summit.accounts.v1";
 const gbp=n=>new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(Number(n)||0);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const now=new Date(), ym=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
-const STORAGE_KEY="summit.budget.v1";
-const SEED={};
-let items={}, editingAcctKey=null, collapsedBanks={};
-const defaults=[];
-const key=n=>"cat-"+encodeURIComponent(n.toLowerCase()).replace(/[^\w-]/g,"_");
-const akey=n=>key(n).replace("cat-","acct-");
-const cats=()=>{
-  const m=new Map(defaults.map(([name,limit])=>[name.toLowerCase(),{name,limit}]));
-  Object.values(items).filter(x=>x.kind==="cat").forEach(c=>m.set(c.name.toLowerCase(),c));
-  return [...m.values()].filter(c=>!c.gone);
-};
-const acctEntries=()=>Object.entries(items).filter(([,x])=>x.kind==="acct"&&!x.gone);
-const accts=()=>acctEntries().map(([,x])=>x);
-const spentFrom=n=>Object.values(items).reduce((s,t)=>{const v=Number(t.amt)||0;
-  if(t.kind==="tx"&&t.acct===n)return s+v;
-  if(t.kind==="in"&&t.acct===n)return s-v;
-  if(t.kind==="move")return s+(t.acct===n?v:0)-(t.to===n?v:0);
-  return s;},0);
-const balanceOf=x=>Number(x.base||0)-spentFrom(x.name);
-function projectAccount(x,months){
-  const bal=balanceOf(x);
-  const apr=Number(x.apr)||0;
-  const freq=x.freq||"none";
-  const mode=x.imode||"auto";
-  if(!apr||freq==="none")return bal;
-  if(mode==="credit"&&bal<=0)return bal;
-  if(mode==="debit"&&bal>=0)return bal;
-  const r=apr/100;
-  if(freq==="annual")return bal*Math.pow(1+r,months/12);
-  if(freq==="daily")return bal*Math.pow(1+r/365,months*30.4375);
-  return bal*Math.pow(1+r/12,months);
-}
-function monthlyInterestDelta(x){
-  const bal=balanceOf(x);
-  const apr=Number(x.apr)||0;
-  const freq=x.freq||"none";
-  const mode=x.imode||"auto";
-  if(!apr||freq==="none")return 0;
-  if(mode==="credit"&&bal<=0)return 0;
-  if(mode==="debit"&&bal>=0)return 0;
-  return Number((projectAccount(x,1)-bal).toFixed(2));
-}
-function fields(){
-  const f=$("#spend").elements,t=f.type.value;
-  f.cat.hidden=!(t==="tx"||t==="shift");f.cat2.hidden=t!=="shift";f.acct.hidden=t==="shift";f.to.hidden=t!=="move";
-}
-$("#spend").onchange=fields;
-let storageWarn="";
-function persist(){
+const slug=n=>"acct-"+encodeURIComponent(n.trim().toLowerCase()).replace(/[^\w-]/g,"_");
+
+let accounts={}, editingKey=null, storageNote="";
+
+function load(){
   try{
-    const raw=JSON.stringify(items);
-    localStorage.setItem(STORAGE_KEY,raw);
-    localStorage.setItem("budget",raw);
-    storageWarn="";
-  }catch(err){
-    storageWarn="Storage full or blocked; export JSON to keep changes.";
-    $("#status").textContent=storageWarn;
-  }
-}
-function save(id,val){
-  val?items[id]=val:delete items[id];
-  persist();
-  render();
-}
-function render(){
-  const all=Object.entries(items).filter(([,x])=>["tx","in","move","shift"].includes(x.kind)&&(x.date||ym).startsWith(ym)).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
-  const tx=all.filter(([,x])=>x.kind==="tx");
-  const shifted=n=>all.reduce((s,[,x])=>x.kind==="shift"?s+(x.to===n?Number(x.amt):0)-(x.cat===n?Number(x.amt):0):s,0);
-  const cs=cats().map(c=>({...c,limit:Number(c.limit)+shifted(c.name)})), spent={};
-  tx.forEach(([,t])=>spent[t.cat]=(spent[t.cat]||0)+Number(t.amt));
-  const total=cs.reduce((a,c)=>a+Number(c.limit),0), used=tx.reduce((a,[,t])=>a+Number(t.amt),0);
-  $("#month").textContent=now.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
-  $("#left").textContent=gbp(total-used);
-  $("#left").className=used>total?"over":"";
-  $("#sum").textContent=`left to spend. ${gbp(used)} spent of ${gbp(total)}.`;
-  $("#cats").innerHTML=cs.map(c=>{const s=spent[c.name]||0,l=Number(c.limit),r=l-s;
-    return `<div class="row${r<0?" over":""}"><div class="top"><span>${esc(c.name)}</span><span>${gbp(Math.abs(r))} ${r<0?"over":"left"} <button class="link" data-cat="${esc(c.name)}" aria-label="Remove ${esc(c.name)}">✕</button></span></div><div class="bar"><i style="width:${r<0?100:l?100*r/l:0}%"></i></div></div>`}).join("");
-  const sel=$("#spend").elements.cat, v=sel.value;
-  sel.innerHTML=cs.map(c=>`<option>${esc(c.name)}</option>`).join("");
-  if(cs.some(c=>c.name===v)) sel.value=v;
-
-  const entries=acctEntries();
-  const grouped=new Map();
-  entries.forEach(([k,x])=>{
-    const bank=(x.bank||"Unassigned bank").trim()||"Unassigned bank";
-    if(!grouped.has(bank))grouped.set(bank,[]);
-    grouped.get(bank).push([k,x]);
-  });
-  const horizon=Number($("#horizon").value)||12;
-  if(!entries.length){
-    $("#accts").innerHTML="<p>Add your first account below.</p>";
-  }else{
-    let html="";
-    grouped.forEach((list,bank)=>{
-      const isClosed=!!collapsedBanks[bank];
-      const subBal=list.reduce((s,[,x])=>s+balanceOf(x),0);
-      const subProj=list.reduce((s,[,x])=>s+projectAccount(x,horizon),0);
-      html+=`<div class="bank-card"><div class="bank-head" data-bank="${esc(bank)}"><span>${isClosed?"▸":"▾"} ${esc(bank)} <span class="badge">${list.length}</span></span><span class="${subBal<0?"over":""}">${gbp(subBal)}</span></div>`;
-      if(!isClosed){
-        html+=`<div class="bank-body">`;
-        list.forEach(([k,x])=>{
-          const b=balanceOf(x);
-          const meta=[x.atype,x.last4&&"ends "+x.last4,x.info].filter(Boolean).join(", ");
-          const rate=(Number(x.apr)||0)!==0&&x.freq!=="none"?`${x.apr}% ${x.freq}${x.taxFree?" ISA":""}`:"";
-          html+=`<div class="top row${b<0?" over":""}"><span><strong>${esc(x.name)}</strong>${rate?`<span class="badge">${esc(rate)}</span>`:""}<br><small>${esc(meta)}</small></span><span>${gbp(b)} <button class="link" data-edit="${esc(k)}">Edit</button><button class="link" data-acct="${esc(x.name)}" aria-label="Remove ${esc(x.name)}">✕</button></span></div>`;
-        });
-        html+=`<div class="top" style="border-top:1px solid var(--line);padding-top:.45rem;font-size:.88rem;color:var(--mute)"><span>Projected (${horizon}m)</span><span>${gbp(subProj)}</span></div></div>`;
-      }
-      html+=`</div>`;
-    });
-    const sum=entries.reduce((s,[,x])=>s+balanceOf(x),0);
-    html+=`<div class="top row${sum<0?" over":""}" style="border-top:2px solid var(--line);padding-top:.6rem;font-weight:800;font-size:1.3rem"><span>Total balance</span><span>${gbp(sum)}</span></div>`;
-    $("#accts").innerHTML=html;
-  }
-
-  const projTotal=entries.reduce((s,[,x])=>s+projectAccount(x,horizon),0);
-  const estMonthly=entries.reduce((s,[,x])=>s+monthlyInterestDelta(x),0);
-  $("#forecastSummary").textContent=`Projected net worth in ${horizon} month${horizon>1?"s":""}: ${gbp(projTotal)} (est. ${estMonthly>=0?"+":""}${gbp(estMonthly)} next month).`;
-
-  const as=entries.map(([,x])=>x), a=$("#spend").elements.acct, av=a.value;
-  a.innerHTML=as.map(x=>`<option>${esc(x.name)}</option>`).join("")||'<option value="">No account yet</option>';
-  if(as.some(x=>x.name===av)) a.value=av;
-  const to=$("#spend").elements.to, c2=$("#spend").elements.cat2, tv=to.value, cv=c2.value;
-  to.innerHTML=a.innerHTML;c2.innerHTML=sel.innerHTML;
-  if(as.some(x=>x.name===tv))to.value=tv;else if(as[1])to.value=as[1].name;
-  if(cs.some(x=>x.name===cv))c2.value=cv;else if(cs[1])c2.value=cs[1].name;
-  fields();
-
-  const mine=k=>Object.entries(items).filter(([,x])=>x.kind===k);
-  const inn=all.reduce((s,[,x])=>x.kind==="in"?s+Number(x.amt):s,0);
-  const worth=as.reduce((s,x)=>s+balanceOf(x),0);
-  $("#worth").textContent="Net worth "+gbp(worth);
-  $("#flow").textContent=`This month: ${gbp(inn)} in, ${gbp(used)} out. ${horizon}m forecast: ${gbp(projTotal)}.`;
-  const bills=mine("bill").sort((a,b)=>a[1].day-b[1].day);
-  $("#bills").innerHTML=bills.map(([id,x])=>`<div class="top row"><span>${esc(x.name)}<br><small>Due on day ${esc(x.day)}</small></span><span>${gbp(x.amt)} <button class="link" data-pay="${esc(id)}">Log</button><button class="link" data-del="${esc(id)}" aria-label="Delete bill">✕</button></span></div>`).join("")+`<p>Total each month: ${gbp(bills.reduce((s,[,x])=>s+Number(x.amt),0))}</p>`;
-  $("#goals").innerHTML=mine("goal").map(([id,g])=>`<div class="row"><div class="top"><span>${esc(g.name)}</span><span>${gbp(g.saved)} of ${gbp(g.target)} <button class="link" data-del="${esc(id)}" aria-label="Delete goal">✕</button></span></div><div style="position:relative;height:5rem;margin:.3rem 0" role="img" aria-label="${Math.floor(Math.min(100,(g.target>0?100*g.saved/g.target:0)))}% of the way"><div style="position:absolute;inset:0;background:var(--line);clip-path:polygon(0 100%,100% 0,100% 100%)"></div><div style="position:absolute;inset:0;background:var(--go);clip-path:polygon(0 100%,${Math.min(100,(g.target>0?100*g.saved/g.target:0))}% ${100-Math.min(100,(g.target>0?100*g.saved/g.target:0))}%,${Math.min(100,(g.target>0?100*g.saved/g.target:0))}% 100%)"></div><span style="position:absolute;right:0;top:-.6rem">🚩</span></div><small>${g.saved>=g.target?"Summit reached!":gbp(g.target-g.saved)+" left to climb"}</small></div>`).join("")||"<p>No goals yet.</p>";
-  $("#list").innerHTML=all.map(([id,t])=>{
-    const title=t.note||{tx:t.cat,in:"Money in",move:"Account move",shift:"Budget move"}[t.kind];
-    const detail=t.kind==="move"?t.acct+" to "+t.to:t.kind==="shift"?t.cat+" to "+t.to:[t.cat,t.acct].filter(Boolean).join(", ");
-    return `<div class="top row"><span>${esc(title)}<br><small>${esc(detail)}</small></span><span>${t.kind==="in"?"+":t.kind==="tx"?"−":""}${gbp(t.amt)} <button class="link" data-del="${esc(id)}" aria-label="Delete entry">✕</button></span></div>`}).join("")||"<p>Nothing yet. Add your first entry above.</p>";
-}
-function resetAcctForm(){
-  editingAcctKey=null;
-  $("#newacct").reset();
-  $("#saveAcctBtn").textContent="Save account";
-  $("#cancelEditBtn").hidden=true;
-}
-function init(){
-  try{
-    const raw=localStorage.getItem(STORAGE_KEY)||localStorage.getItem("budget");
-    items=raw?JSON.parse(raw):(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)));
-    if(!raw)persist();
-  }catch(e){items=(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)))}
-  const syncStatus=()=>{const base=storageWarn||"Saved locally on this device.";$("#status").textContent=navigator.onLine===false?base+" (Offline)":base;};
-  syncStatus();
-  addEventListener("online",syncStatus);
-  addEventListener("offline",syncStatus);
-  render();
-  document.querySelectorAll("form button").forEach(b=>b.disabled=false);
-}
-init();
-(()=>{const t=localStorage.getItem("summit.theme");if(t)document.documentElement.setAttribute("data-theme",t);})();
-
-$("#horizon").onchange=render;
-$("#themeBtn").onclick=()=>{
-  const cur=document.documentElement.getAttribute("data-theme");
-  const next=cur==="dark"?"light":"dark";
-  document.documentElement.setAttribute("data-theme",next);
-localStorage.setItem("summit.theme",next);
-};
-
-
-function downloadFile(filename,content,mime){
-  const blob=new Blob([content],{type:mime});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");a.href=url;a.download=filename;a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-$("#exportJsonBtn").onclick=()=>downloadFile(`summit-${ym}.json`,JSON.stringify(items,null,2),"application/json");
-$("#exportMdBtn").onclick=()=>{
-  const lines=["# Summit",now.toLocaleDateString("en-GB",{month:"long",year:"numeric"}),"","## Bank accounts"];
-  acctEntries().forEach(([,x])=>lines.push(`- ${x.name} (${x.bank||"Unassigned bank"}, ${x.atype||"Account"}${x.last4?", ends "+x.last4:""}): ${gbp(balanceOf(x))} | APR ${x.apr||0}% ${x.freq||"none"}`));
-  lines.push("","## Categories");
-  cats().forEach(c=>lines.push(`- ${c.name}: ${gbp(c.limit)}`));
-  downloadFile(`summit-${ym}.md`,lines.join("\\n"),"text/markdown");
-};
-$("#importBtn").onclick=()=>$("#importFile").click();
-$("#importFile").onchange=async e=>{
-  const f=e.target.files?.[0];if(!f)return;
-  const txt=await f.text();
-  try{
-    const parsed=JSON.parse(txt);
-    if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("bad");
-    const safe={};
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(!raw)return{};
+    const parsed=JSON.parse(raw);
+    if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return{};
+    const clean={};
     for(const [k,v] of Object.entries(parsed)){
       if(k==="__proto__"||k==="constructor"||k==="prototype")continue;
-      if(v&&typeof v==="object"&&!Array.isArray(v))safe[k]=v;
+      if(v&&typeof v==="object"&&!Array.isArray(v)&&typeof v.name==="string"){
+        clean[k]={
+          name:v.name,
+          bal:Number(v.bal)||0,
+          bank:String(v.bank||""),
+          atype:String(v.atype||""),
+          info:String(v.info||"")
+        };
+      }
     }
-    items=safe;persist();resetAcctForm();render();$("#status").textContent="Imported JSON backup.";
+    return clean;
   }catch(_){
-    $("#status").textContent="Select a valid Summit JSON export to restore full state.";
+    storageNote="Storage unavailable on this device.";
+    return{};
   }
-  e.target.value="";
-};
-$("#restoreBtn").onclick=e=>{
-  const btn=e.currentTarget;
-  if(!btn.dataset.sure){btn.dataset.sure="1";btn.textContent="Confirm blank reset?";return;}
-  delete btn.dataset.sure;btn.textContent="Start blank";
-  items=(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)));persist();resetAcctForm();render();$("#status").textContent="Reset to blank state.";
-};
-$("#cancelEditBtn").onclick=resetAcctForm;
+}
 
-$("#postInterestBtn").onclick=()=>{
-  const tag=`interest-${ym}`;
-  const entries=acctEntries();
-  let posted=0;
-  entries.forEach(([,x])=>{
-    const delta=monthlyInterestDelta(x);
-    if(!delta)return;
-    const id=`${tag}-${akey(x.name)}`;
-    if(items[id])return;
-    if(delta>0)save(id,{kind:"in",amt:delta,cat:"",acct:x.name,to:"",note:`Interest (${x.apr}% ${x.freq})`,date:ym,at:Date.now()});
-    else save(id,{kind:"tx",amt:Math.abs(delta),cat:"Fun",acct:x.name,to:"",note:`Overdraft interest (${x.apr}% ${x.freq})`,date:ym,at:Date.now()});
-    posted++;
-  });
-  $("#status").textContent=posted?`Posted monthly interest for ${posted} account(s).`:`No new interest to post for ${ym}.`;
-};
+function persist(){
+  try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(accounts));
+    storageNote="";
+  }catch(_){
+    storageNote="Storage full or blocked; changes stay in this tab only.";
+  }
+}
 
-$("#spend").onsubmit=e=>{e.preventDefault();const f=e.target,k=f.elements.type.value;
-  const bad=k==="move"&&(!f.acct.value||f.acct.value===f.to.value)?"Choose two different accounts.":k==="shift"&&f.cat.value===f.cat2.value?"Choose two different categories.":k==="in"&&!f.acct.value?"Add an account first.":k==="tx"&&!f.cat.value?"Add a category first.":"";
-  $("#status").textContent=bad;$("#warn").textContent=bad;if(bad)return;
-  save("tx-"+Date.now(),{kind:k,amt:Number(f.amt.value),cat:k==="tx"||k==="shift"?f.cat.value:"",acct:k==="shift"?"":f.acct.value,to:k==="move"?f.to.value:k==="shift"?f.cat2.value:"",note:f.note.value.trim(),date:ym,at:Date.now()});
-  f.amt.value=f.note.value="";};
-$("#newcat").onsubmit=e=>{e.preventDefault();const f=e.target,n=f.elements.name.value.trim();if(!n)return;
-  const old=cats().find(c=>c.name.toLowerCase()===n.toLowerCase());
-  save(key(n),{kind:"cat",name:old?old.name:n,limit:Number(f.limit.value)});f.reset();};
-$("#newacct").onsubmit=e=>{e.preventDefault();const f=e.target.elements,n=f.name.value.trim();if(!n)return;
-  const existing=editingAcctKey?items[editingAcctKey]:acctEntries().find(([,x])=>x.name.toLowerCase()===n.toLowerCase())?.[1];
-  const oldName=existing?.name;
-  const targetKey=editingAcctKey||akey(n);
-  const next={
-    kind:"acct",name:n,
-    base:Number(f.bal.value)+spentFrom(oldName||n),
-    bank:f.bank.value.trim(),atype:f.atype.value,last4:f.last4.value.trim(),
-    apr:Number(f.apr.value)||0,freq:f.freq.value,imode:f.imode.value,taxFree:!!f.taxFree.checked,
+function resetForm(){
+  editingKey=null;
+  $("#acctForm").reset();
+  $("#saveBtn").textContent="Add account";
+  $("#cancelBtn").hidden=true;
+}
+
+function render(){
+  const entries=Object.entries(accounts);
+  if(!entries.length){
+    $("#list").innerHTML="<p>No accounts yet. Add one above.</p>";
+  }else{
+    const total=entries.reduce((s,[,a])=>s+(Number(a.bal)||0),0);
+    $("#list").innerHTML=entries.map(([k,a])=>{
+      const meta=[a.bank,a.atype,a.info].filter(Boolean).join(" · ");
+      const over=Number(a.bal)<0?" over":"";
+      return `<div class="acct"><div><strong>${esc(a.name)}</strong>${meta?`<div class="meta">${esc(meta)}</div>`:""}</div><div style="text-align:right;white-space:nowrap"><div class="${over}"><strong>${gbp(a.bal)}</strong></div><div><button class="link" data-edit="${esc(k)}">Edit</button><button class="link" data-del="${esc(k)}" aria-label="Delete ${esc(a.name)}">✕</button></div></div></div>`;
+    }).join("")+`<div class="total"><span>Total</span><span class="${total<0?"over":""}">${gbp(total)}</span></div>`;
+  }
+  $("#status").textContent=storageNote||"Saved locally on this iPhone.";
+}
+
+$("#acctForm").onsubmit=e=>{
+  e.preventDefault();
+  const f=e.target.elements, name=f.name.value.trim();
+  if(!name)return;
+  const targetKey=editingKey||slug(name);
+  if(editingKey&&editingKey!==targetKey)delete accounts[editingKey];
+  accounts[targetKey]={
+    name,
+    bal:Number(f.bal.value)||0,
+    bank:f.bank.value.trim(),
+    atype:f.atype.value,
     info:f.info.value.trim()
   };
-  if(oldName&&oldName!==n){
-    Object.values(items).forEach(t=>{
-      if(t.acct===oldName)t.acct=n;
-      if(t.to===oldName)t.to=n;
-    });
-    if(editingAcctKey&&editingAcctKey!==targetKey)delete items[editingAcctKey];
-  }
-  save(targetKey,next);
-  resetAcctForm();
+  persist();
+  resetForm();
+  render();
 };
-const show=()=>{const h=location.hash.slice(1),v=["accounts","budget","plans"].includes(h)?h:"home";
-  document.querySelectorAll("section").forEach(s=>s.hidden=s.dataset.v!==v);
-  document.querySelectorAll("nav a").forEach(a=>a.style.fontWeight=a.hash==="#"+v?"800":"400");};
-onhashchange=show;show();
-$("#newbill").onsubmit=e=>{e.preventDefault();const f=e.target.elements;
-  save("bill-"+Date.now(),{kind:"bill",name:f.name.value.trim(),amt:Number(f.amt.value),day:Number(f.day.value)});e.target.reset();};
-$("#newgoal").onsubmit=e=>{e.preventDefault();const f=e.target.elements,n=f.name.value.trim();
-  save(key(n).replace("cat-","goal-"),{kind:"goal",name:n,target:Number(f.target.value),saved:Number(f.saved.value)});e.target.reset();};
-document.onclick=e=>{
-  const head=e.target.closest("[data-bank]");
-  if(head){const b=head.dataset.bank;collapsedBanks[b]=!collapsedBanks[b];render();return;}
-  const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.edit){
-    const k=b.dataset.edit,x=items[k];if(!x)return;
-    editingAcctKey=k;
-    const f=$("#newacct").elements;
-    f.name.value=x.name||"";f.bal.value=balanceOf(x).toFixed(2);f.bank.value=x.bank||"";
-    f.atype.value=x.atype||"";f.last4.value=x.last4||"";f.apr.value=x.apr||0;
-    f.freq.value=x.freq||"none";f.imode.value=x.imode||"auto";f.taxFree.checked=!!x.taxFree;
-    f.info.value=x.info||"";
-    $("#saveAcctBtn").textContent="Update account";$("#cancelEditBtn").hidden=false;
-    location.hash="accounts";$("#newacct").scrollIntoView({behavior:"smooth"});return;
+
+$("#cancelBtn").onclick=resetForm;
+
+$("#list").onclick=e=>{
+  const btn=e.target.closest("button");
+  if(!btn)return;
+  if(btn.dataset.edit){
+    const k=btn.dataset.edit, a=accounts[k];
+    if(!a)return;
+    editingKey=k;
+    const f=$("#acctForm").elements;
+    f.name.value=a.name;
+    f.bal.value=a.bal;
+    f.bank.value=a.bank;
+    f.atype.value=a.atype;
+    f.info.value=a.info;
+    $("#saveBtn").textContent="Update account";
+    $("#cancelBtn").hidden=false;
+    f.name.focus();
+    return;
   }
-  if(b.dataset.pay){const x=items[b.dataset.pay],f=$("#spend").elements;
-    f.type.value="tx";f.amt.value=x.amt;f.note.value=x.name;fields();location.hash="home";}
-  if(b.dataset.acct){
-    if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Remove?";return}
-    save(akey(b.dataset.acct),{kind:"acct",name:b.dataset.acct,base:0,gone:true});}
-  if(b.dataset.del)save(b.dataset.del,null);
-  if(b.dataset.cat){
-    if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Remove?";return}
-    save(key(b.dataset.cat),{kind:"cat",name:b.dataset.cat,limit:0,gone:true});}
+  if(btn.dataset.del){
+    const k=btn.dataset.del;
+    if(!btn.dataset.sure){btn.dataset.sure="1";btn.textContent="Remove?";return;}
+    delete accounts[k];
+    if(editingKey===k)resetForm();
+    persist();
+    render();
+  }
 };
+
+$("#clearBtn").onclick=e=>{
+  const btn=e.currentTarget;
+  if(!btn.dataset.sure){btn.dataset.sure="1";btn.textContent="Confirm reset?";return;}
+  delete btn.dataset.sure;
+  btn.textContent="Start blank";
+  accounts={};
+  resetForm();
+  try{localStorage.removeItem(STORAGE_KEY);}catch(_){}
+  render();
+};
+
+$("#themeBtn").onclick=()=>{
+  const next=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark";
+  document.documentElement.setAttribute("data-theme",next);
+  try{localStorage.setItem("summit.theme",next);}catch(_){}
+};
+
+(()=>{
+  try{
+    const t=localStorage.getItem("summit.theme");
+    if(t)document.documentElement.setAttribute("data-theme",t);
+  }catch(_){}
+})();
+
+accounts=load();
+render();
 </script></body></html>
