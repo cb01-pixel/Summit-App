@@ -35,6 +35,11 @@ nav a::before{content:"◆ ";color:var(--go)}
 h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:800}h2{font-size:1.5rem;text-transform:uppercase}
 .link{border:0;background:none;color:var(--mute);padding:.2rem .4rem}
 .panel{border:1px solid var(--line);background:var(--card);border-radius:.9rem;padding:.85rem;margin:.75rem 0}
+.meta{display:block;font-size:.85rem;color:var(--mute)}
+.badge{display:inline-block;font-size:.75rem;padding:.1rem .45rem;border-radius:999px;border:1px solid var(--line);color:var(--mute);margin-left:.35rem}
+.check{display:flex;align-items:center;gap:.35rem;font-size:.9rem;color:var(--mute);padding:.2rem .25rem}
+.check input{flex:none}
+.muted-acct{opacity:.65}
 </style></head><body><main>
 <header class="peaks"><svg viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><path fill="#2d5f8f" d="M0 140L70 70l45 40 75-70 70 75 55-45 85 80v30H0z"/><path fill="#fff" d="M164 64l26-24 25 27-14-5-9 12-10-13zM51 89l19-19 22 20-15-3-7 10-7-9z"/><path fill="#cfe8f5" d="M0 165L120 100l80 50 110-55 90 55v30H0z"/><path style="fill:var(--bg)" d="M0 180v-20c130-35 250 25 400-5v25z"/><path fill="none" stroke="#e8334a" stroke-width="3" stroke-dasharray="7 5" d="M310 97c-40 20 30 30-30 45s10 25-60 36"/><path stroke="#fff" stroke-width="2" d="M190 40V14"/><path fill="#e8334a" d="M190 14l24 7-24 8z"/></svg><b>Summit</b></header>
 
@@ -117,6 +122,24 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
   <form id="newacct">
     <input name="name" placeholder="Account name" aria-label="Account name" required>
     <input name="bal" type="number" step="0.01" placeholder="Current balance (£)" aria-label="Current balance" required>
+    <input name="bank" placeholder="Bank / provider (optional)" aria-label="Bank or provider">
+    <select name="atype" aria-label="Account type">
+      <option value="">Type (optional)</option>
+      <option>Current</option>
+      <option>Savings</option>
+      <option>Credit card</option>
+      <option>Cash</option>
+    </select>
+    <input name="last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Last 4 digits" aria-label="Last 4 digits">
+    <input name="apr" type="number" step="0.01" placeholder="APR / AER %" aria-label="APR or AER percentage">
+    <input name="limit" type="number" step="0.01" placeholder="Overdraft / credit limit (£)" aria-label="Overdraft or credit limit">
+    <select name="status" aria-label="Account status">
+      <option value="active">Active</option>
+      <option value="closed">Closed</option>
+    </select>
+    <input name="note" placeholder="Note (optional)" aria-label="Account note">
+    <label class="check"><input type="checkbox" name="isa"> Tax-free / ISA</label>
+    <label class="check"><input type="checkbox" name="netWorth" checked> Include in net worth</label>
     <button class="main" type="submit" id="saveAcctBtn">Add account</button>
     <button type="button" id="cancelAcctBtn" hidden>Cancel</button>
   </form>
@@ -161,6 +184,7 @@ function spentFrom(acctId) {
 }
 
 const balanceOf = a => Number(a.base || 0) - spentFrom(a.id);
+const includesNetWorth = a => a.netWorth !== false;
 
 function fields() {
   const f = $("#spend").elements, t = f.type.value;
@@ -183,7 +207,7 @@ function render() {
   const budgetTotal = cats.reduce((s, c) => s + c.eff, 0);
   const spentTotal = outTx.reduce((s, t) => s + Number(t.amt), 0);
   const inTotal = monthTx.filter(t => t.kind === "in").reduce((s, t) => s + Number(t.amt), 0);
-  const worth = state.accts.reduce((s, a) => s + balanceOf(a), 0);
+  const worth = state.accts.filter(includesNetWorth).reduce((s, a) => s + balanceOf(a), 0);
 
   $("#month").textContent = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   $("#left").textContent = gbp(budgetTotal - spentTotal);
@@ -200,11 +224,12 @@ function render() {
   if (cats.some(c => c.name === prevCat2)) f.cat2.value = prevCat2;
   else if (cats[1]) f.cat2.value = cats[1].name;
 
-  f.acct.innerHTML = state.accts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("") || `<option value="">No account</option>`;
+  const activeAccts = state.accts.filter(a => (a.status || "active") !== "closed");
+  f.acct.innerHTML = activeAccts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("") || `<option value="">No active account</option>`;
   f.to.innerHTML = f.acct.innerHTML;
-  if (state.accts.some(a => a.id === prevAcct)) f.acct.value = prevAcct;
-  if (state.accts.some(a => a.id === prevTo)) f.to.value = prevTo;
-  else if (state.accts[1]) f.to.value = state.accts[1].id;
+  if (activeAccts.some(a => a.id === prevAcct)) f.acct.value = prevAcct;
+  if (activeAccts.some(a => a.id === prevTo)) f.to.value = prevTo;
+  else if (activeAccts[1]) f.to.value = activeAccts[1].id;
   fields();
 
   $("#cats").innerHTML = cats.map(c => {
@@ -232,7 +257,21 @@ function render() {
 
   $("#accts").innerHTML = state.accts.map(a => {
     const bal = balanceOf(a);
-    return `<div class="panel top${bal < 0 ? " over" : ""}"><strong>${esc(a.name)}</strong><span>${gbp(bal)} <button class="link" data-edit-acct="${esc(a.id)}">Edit</button><button class="link" data-del-acct="${esc(a.id)}" aria-label="Delete ${esc(a.name)}">✕</button></span></div>`;
+    const closed = (a.status || "active") === "closed";
+    const details = [
+      a.bank,
+      a.atype,
+      a.last4 && `•••• ${a.last4}`,
+      Number(a.apr) ? `${a.apr}% APR/AER` : "",
+      Number(a.limit) ? `limit ${gbp(a.limit)}` : "",
+      a.note
+    ].filter(Boolean).join(" · ");
+    const badges = [
+      a.isa ? `<span class="badge">ISA</span>` : "",
+      closed ? `<span class="badge">Closed</span>` : "",
+      !includesNetWorth(a) ? `<span class="badge">Excluded</span>` : ""
+    ].join("");
+    return `<div class="panel${bal < 0 ? " over" : ""}${closed ? " muted-acct" : ""}"><div class="top"><span><strong>${esc(a.name)}</strong>${badges}</span><span>${gbp(bal)} <button class="link" data-edit-acct="${esc(a.id)}">Edit</button><button class="link" data-del-acct="${esc(a.id)}" aria-label="Delete ${esc(a.name)}">✕</button></span></div>${details ? `<span class="meta">${esc(details)}</span>` : ""}</div>`;
   }).join("") || "<p>No accounts yet.</p>";
 
   const theme = document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -242,6 +281,7 @@ function render() {
 function resetAcctForm() {
   editingAcctId = null;
   $("#newacct").reset();
+  $("#newacct").elements.netWorth.checked = true;
   $("#saveAcctBtn").textContent = "Add account";
   $("#cancelAcctBtn").hidden = true;
 }
@@ -278,12 +318,26 @@ $("#newacct").onsubmit = e => {
   const f = e.target.elements;
   const name = f.name.value.trim();
   const bal = Number(f.bal.value);
+  const bank = f.bank.value.trim();
+  const atype = f.atype.value;
+  const last4 = f.last4.value.trim();
+  const apr = Number(f.apr.value) || 0;
+  const limit = Number(f.limit.value) || 0;
+  const status = f.status.value || "active";
+  const note = f.note.value.trim();
+  const isa = !!f.isa.checked;
+  const netWorth = !!f.netWorth.checked;
   if (!name) return;
   if (editingAcctId) {
     const a = acctById(editingAcctId);
-    if (a) { a.name = name; a.base = bal + spentFrom(a.id); }
+    if (a) {
+      a.name = name;
+      a.base = bal + spentFrom(a.id);
+      a.bank = bank; a.atype = atype; a.last4 = last4;
+      a.apr = apr; a.limit = limit; a.status = status; a.note = note; a.isa = isa; a.netWorth = netWorth;
+    }
   } else {
-    state.accts.push({ id: uid("acct"), name, base: bal });
+    state.accts.push({ id: uid("acct"), name, base: bal, bank, atype, last4, apr, limit, status, note, isa, netWorth });
   }
   resetAcctForm();
   persist();
@@ -295,9 +349,9 @@ $("#spend").onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements, kind = f.type.value, amt = Number(f.amt.value);
   const err =
-    kind === "move" && (!f.acct.value || f.acct.value === f.to.value) ? "Choose two different accounts." :
+    kind === "move" && (!f.acct.value || f.acct.value === f.to.value) ? "Choose two different active accounts." :
     kind === "shift" && (!f.cat.value || f.cat.value === f.cat2.value) ? "Choose two different categories." :
-    kind === "in" && !f.acct.value ? "Add an account in Settings first." :
+    kind === "in" && !f.acct.value ? "Add an active account in Settings first." :
     kind === "tx" && !f.cat.value ? "Add a category first." : "";
   $("#warn").textContent = err;
   if (err) return;
@@ -353,6 +407,15 @@ document.onclick = e => {
     const f = $("#newacct").elements;
     f.name.value = a.name;
     f.bal.value = balanceOf(a).toFixed(2);
+    f.bank.value = a.bank || "";
+    f.atype.value = a.atype || "";
+    f.last4.value = a.last4 || "";
+    f.apr.value = a.apr || "";
+    f.limit.value = a.limit || "";
+    f.status.value = a.status || "active";
+    f.note.value = a.note || "";
+    f.isa.checked = !!a.isa;
+    f.netWorth.checked = includesNetWorth(a);
     $("#saveAcctBtn").textContent = "Update account";
     $("#cancelAcctBtn").hidden = false;
     $("#newacct").scrollIntoView({ behavior: "smooth" });
