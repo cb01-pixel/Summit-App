@@ -52,11 +52,7 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 <nav style="display:flex;flex-wrap:wrap;gap:1rem;margin-top:1rem"><a href="#home">Overview</a><a href="#accounts">Accounts</a><a href="#budget">Budget</a><a href="#plans">Bills and goals</a></nav>
 <div class="toolbar">
   <button type="button" id="themeBtn">Toggle theme</button>
-  <button type="button" id="exportJsonBtn">Export JSON</button>
-  <button type="button" id="exportMdBtn">Export Markdown</button>
-  <button type="button" id="importBtn">Import JSON / MD</button>
-  <button type="button" id="restoreBtn">Start blank</button>
-  <input type="file" id="importFile" accept=".json,.md,.txt" hidden>
+  <button type="button" id="restoreBtn">Clear session</button>
 </div>
 <section data-v="accounts">
 <h2>Bank accounts</h2><div id="accts"></div>
@@ -175,9 +171,10 @@ function fields(){
   f.cat.hidden=!(t==="tx"||t==="shift");f.cat2.hidden=t!=="shift";f.acct.hidden=t==="shift";f.to.hidden=t!=="move";
 }
 $("#spend").onchange=fields;
+let storageWarn="";
 function persist(){
-  localStorage.setItem(STORAGE_KEY,JSON.stringify(items));
-  localStorage.setItem("budget",JSON.stringify(items));
+  // Shared/multi-user mode: keep edits in memory for this session only (no localStorage writes)
+  storageWarn="";
 }
 function save(id,val){
   val?items[id]=val:delete items[id];
@@ -197,7 +194,7 @@ function render(){
   $("#sum").textContent=`left to spend. ${gbp(used)} spent of ${gbp(total)}.`;
   $("#cats").innerHTML=cs.map(c=>{const s=spent[c.name]||0,l=Number(c.limit),r=l-s;
     return `<div class="row${r<0?" over":""}"><div class="top"><span>${esc(c.name)}</span><span>${gbp(Math.abs(r))} ${r<0?"over":"left"} <button class="link" data-cat="${esc(c.name)}" aria-label="Remove ${esc(c.name)}">✕</button></span></div><div class="bar"><i style="width:${r<0?100:l?100*r/l:0}%"></i></div></div>`}).join("");
-  const sel=$("#spend select"), v=sel.value;
+  const sel=$("#spend").elements.cat, v=sel.value;
   sel.innerHTML=cs.map(c=>`<option>${esc(c.name)}</option>`).join("");
   if(cs.some(c=>c.name===v)) sel.value=v;
 
@@ -255,7 +252,7 @@ function render(){
   $("#flow").textContent=`This month: ${gbp(inn)} in, ${gbp(used)} out. ${horizon}m forecast: ${gbp(projTotal)}.`;
   const bills=mine("bill").sort((a,b)=>a[1].day-b[1].day);
   $("#bills").innerHTML=bills.map(([id,x])=>`<div class="top row"><span>${esc(x.name)}<br><small>Due on day ${esc(x.day)}</small></span><span>${gbp(x.amt)} <button class="link" data-pay="${esc(id)}">Log</button><button class="link" data-del="${esc(id)}" aria-label="Delete bill">✕</button></span></div>`).join("")+`<p>Total each month: ${gbp(bills.reduce((s,[,x])=>s+Number(x.amt),0))}</p>`;
-  $("#goals").innerHTML=mine("goal").map(([id,g])=>`<div class="row"><div class="top"><span>${esc(g.name)}</span><span>${gbp(g.saved)} of ${gbp(g.target)} <button class="link" data-del="${esc(id)}" aria-label="Delete goal">✕</button></span></div><div style="position:relative;height:5rem;margin:.3rem 0" role="img" aria-label="${Math.floor(Math.min(100,100*g.saved/g.target))}% of the way"><div style="position:absolute;inset:0;background:var(--line);clip-path:polygon(0 100%,100% 0,100% 100%)"></div><div style="position:absolute;inset:0;background:var(--go);clip-path:polygon(0 100%,${Math.min(100,100*g.saved/g.target)}% ${100-Math.min(100,100*g.saved/g.target)}%,${Math.min(100,100*g.saved/g.target)}% 100%)"></div><span style="position:absolute;right:0;top:-.6rem">🚩</span></div><small>${g.saved>=g.target?"Summit reached!":gbp(g.target-g.saved)+" left to climb"}</small></div>`).join("")||"<p>No goals yet.</p>";
+  $("#goals").innerHTML=mine("goal").map(([id,g])=>`<div class="row"><div class="top"><span>${esc(g.name)}</span><span>${gbp(g.saved)} of ${gbp(g.target)} <button class="link" data-del="${esc(id)}" aria-label="Delete goal">✕</button></span></div><div style="position:relative;height:5rem;margin:.3rem 0" role="img" aria-label="${Math.floor(Math.min(100,(g.target>0?100*g.saved/g.target:0)))}% of the way"><div style="position:absolute;inset:0;background:var(--line);clip-path:polygon(0 100%,100% 0,100% 100%)"></div><div style="position:absolute;inset:0;background:var(--go);clip-path:polygon(0 100%,${Math.min(100,(g.target>0?100*g.saved/g.target:0))}% ${100-Math.min(100,(g.target>0?100*g.saved/g.target:0))}%,${Math.min(100,(g.target>0?100*g.saved/g.target:0))}% 100%)"></div><span style="position:absolute;right:0;top:-.6rem">🚩</span></div><small>${g.saved>=g.target?"Summit reached!":gbp(g.target-g.saved)+" left to climb"}</small></div>`).join("")||"<p>No goals yet.</p>";
   $("#list").innerHTML=all.map(([id,t])=>{
     const title=t.note||{tx:t.cat,in:"Money in",move:"Account move",shift:"Budget move"}[t.kind];
     const detail=t.kind==="move"?t.acct+" to "+t.to:t.kind==="shift"?t.cat+" to "+t.to:[t.cat,t.acct].filter(Boolean).join(", ");
@@ -269,11 +266,12 @@ function resetAcctForm(){
 }
 function init(){
   try{
-    const raw=localStorage.getItem(STORAGE_KEY)||localStorage.getItem("budget");
-    items=raw?JSON.parse(raw):structuredClone(SEED);
-    if(!raw)persist();
-  }catch(e){items=structuredClone(SEED)}
-  $("#status").textContent="Saved locally on this device.";
+    items=(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)));
+  }catch(e){items=(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)))}
+  const syncStatus=()=>{const base=storageWarn||"Session-only mode (not saved between visits).";$("#status").textContent=navigator.onLine===false?base+" (Offline)":base;};
+  syncStatus();
+  addEventListener("online",syncStatus);
+  addEventListener("offline",syncStatus);
   render();
   document.querySelectorAll("form button").forEach(b=>b.disabled=false);
 }
@@ -284,9 +282,9 @@ $("#themeBtn").onclick=()=>{
   const cur=document.documentElement.getAttribute("data-theme");
   const next=cur==="dark"?"light":"dark";
   document.documentElement.setAttribute("data-theme",next);
-  localStorage.setItem("summit.theme",next);
+// session-only theme
 };
-(()=>{const t=localStorage.getItem("summit.theme");if(t)document.documentElement.setAttribute("data-theme",t);})();
+
 
 function downloadFile(filename,content,mime){
   const blob=new Blob([content],{type:mime});
@@ -309,14 +307,23 @@ $("#importFile").onchange=async e=>{
   const txt=await f.text();
   try{
     const parsed=JSON.parse(txt);
-    if(parsed&&typeof parsed==="object"){items=parsed;persist();resetAcctForm();render();$("#status").textContent="Imported JSON backup.";}
+    if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("bad");
+    const safe={};
+    for(const [k,v] of Object.entries(parsed)){
+      if(k==="__proto__"||k==="constructor"||k==="prototype")continue;
+      if(v&&typeof v==="object"&&!Array.isArray(v))safe[k]=v;
+    }
+    items=safe;persist();resetAcctForm();render();$("#status").textContent="Imported JSON backup.";
   }catch(_){
     $("#status").textContent="Select a valid Summit JSON export to restore full state.";
   }
   e.target.value="";
 };
-$("#restoreBtn").onclick=()=>{
-  items=structuredClone(SEED);persist();resetAcctForm();render();$("#status").textContent="Reset to blank state.";
+$("#restoreBtn").onclick=e=>{
+  const btn=e.currentTarget;
+  if(!btn.dataset.sure){btn.dataset.sure="1";btn.textContent="Confirm blank reset?";return;}
+  delete btn.dataset.sure;btn.textContent="Clear session";
+  items=(typeof structuredClone==='function'?structuredClone(SEED):JSON.parse(JSON.stringify(SEED)));persist();resetAcctForm();render();$("#status").textContent="Cleared session data.";
 };
 $("#cancelEditBtn").onclick=resetAcctForm;
 
@@ -360,9 +367,9 @@ $("#newacct").onsubmit=e=>{e.preventDefault();const f=e.target.elements,n=f.name
       if(t.acct===oldName)t.acct=n;
       if(t.to===oldName)t.to=n;
     });
-    if(editingAcctKey&&editingAcctKey!==akey(n))delete items[editingAcctKey];
+    if(editingAcctKey&&editingAcctKey!==targetKey)delete items[editingAcctKey];
   }
-  save(akey(n),next);
+  save(targetKey,next);
   resetAcctForm();
 };
 const show=()=>{const h=location.hash.slice(1),v=["accounts","budget","plans"].includes(h)?h:"home";
