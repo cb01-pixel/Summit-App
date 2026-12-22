@@ -144,8 +144,10 @@ input:focus,select:focus,button:focus-visible{outline:none;border-color:var(--go
 input,select{flex:1 1 100%;width:100%}
 input[type=radio],input[type=checkbox]{flex:none;width:auto;accent-color:var(--accent)}
 fieldset{min-width:0;max-width:100%}
-button{cursor:pointer;font-weight:500}
-button:active{transform:translateY(1px)}
+button{cursor:pointer;font-weight:500;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
+button:active,button.is-pressed{transform:translateY(2px) scale(.96);filter:brightness(.9);box-shadow:inset 0 2px 6px rgba(15,34,62,.28)}
+button.main:active,button.main.is-pressed{filter:brightness(.88);box-shadow:inset 0 3px 8px rgba(15,34,62,.35),0 2px 6px -4px rgba(15,34,62,.4)}
+.link:active,.link.is-pressed{background:color-mix(in srgb,var(--go) 14%,transparent);color:var(--ink);box-shadow:inset 0 1px 4px rgba(15,34,62,.16)}
 .main{
   background:linear-gradient(135deg,var(--accent),var(--warm));
   color:#fff;border-color:transparent;font-weight:600;box-shadow:0 6px 16px -8px color-mix(in srgb,var(--accent) 70%,transparent);
@@ -241,10 +243,13 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 .isa-bar{margin:.5rem 0 .22rem}
 .pacing{font-size:.84rem;color:var(--mute);margin:.25rem 0 .85rem}
 .climb{display:block;width:100%;height:auto;border-radius:.9rem;margin:.38rem 0;background:linear-gradient(180deg,var(--sky-top),color-mix(in srgb,var(--sky-top) 45%,#fff));border:1px solid var(--line)}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(1rem + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 2rem);background:var(--ink);color:var(--card-solid);border-radius:999px;padding:.45rem .55rem .45rem 1.05rem;display:flex;gap:.65rem;align-items:center;overflow:hidden;box-shadow:var(--shadow);z-index:2}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(1rem + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 2rem);background:var(--ink);color:var(--card-solid);border-radius:999px;padding:.45rem .55rem .45rem 1.05rem;display:flex;gap:.65rem;align-items:center;overflow:hidden;box-shadow:var(--shadow);z-index:2;animation:toastIn .18s ease-out}
 #toast span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #toast button{flex-shrink:0;background:var(--card-solid);color:var(--ink);border:0;padding:.35rem .75rem}
 #toast[hidden]{display:none}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.flash-saved{animation:flashSaved .9s ease-out}
+@keyframes flashSaved{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 65%,transparent);border-color:var(--ok)}45%{box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 25%,transparent);border-color:var(--ok)}100%{box-shadow:var(--shadow)}}
 
 #cats .row,#list .row{background:var(--card-solid);border:1px solid var(--line);border-radius:.85rem;padding:.62rem .8rem;box-shadow:0 4px 14px -12px rgba(19,38,66,.25)}
 #cats .row:nth-child(3n+1){background:var(--sec-hero)}
@@ -1207,7 +1212,7 @@ $("#newacct").onsubmit = e => {
   persist();
   postAutomaticInterest();
   render();
-  $("#status").textContent = "Saved account.";
+  confirmChange("Saved account.", $("#newacct"));
 };
 $("#cancelAcctBtn").onclick = resetAcctForm;
 
@@ -1246,7 +1251,7 @@ $("#spend").onsubmit = e => {
   f.amt.value = ""; f.note.value = "";
   persist();
   render();
-  $("#status").textContent = "Logged entry.";
+  confirmChange("Logged entry.", $("#spend"));
 };
 
 $("#newcat").onsubmit = e => {
@@ -1258,7 +1263,7 @@ $("#newcat").onsubmit = e => {
   if (existing) existing.limit = limit;
   else state.cats.push({ id: uid("cat"), name, limit });
   e.target.reset();
-  persist(); render();
+  persist(); render(); confirmChange("Saved category.", $("#newcat"));
 };
 $("#newbill").onchange = () => {
   const r = $("#newbill").elements;
@@ -1290,7 +1295,7 @@ $("#newbill").onsubmit = e => {
   }
   e.target.reset();
   $("#newbill").onchange();
-  postRegular(); render();
+  postRegular(); render(); confirmChange("Added payment.", $("#newbill"));
 };
 $("#newgoal").onsubmit = e => {
   e.preventDefault();
@@ -1299,16 +1304,37 @@ $("#newgoal").onsubmit = e => {
   if (existing) { existing.target = target; existing.saved = saved; }
   else state.goals.push({ id: uid("goal"), name, target, saved });
   e.target.reset();
-  persist(); render();
+  persist(); render(); confirmChange("Saved goal.", $("#newgoal"));
 };
 
-let undoState = null, undoTimer;
+let undoState = null, undoTimer, statusTimer;
+function confirmChange(msg, targetEl) {
+  const s = $("#status");
+  if (s) {
+    s.textContent = msg;
+    s.classList.remove("flash-saved");
+    void s.offsetWidth;
+    s.classList.add("flash-saved");
+  }
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { if (s) s.classList.remove("flash-saved"); }, 1200);
+  if (targetEl) {
+    targetEl.classList.remove("flash-saved");
+    void targetEl.offsetWidth;
+    targetEl.classList.add("flash-saved");
+    setTimeout(() => targetEl.classList.remove("flash-saved"), 1000);
+  }
+}
 function offerUndo(msg) {
   undoState = JSON.stringify(state);
   $("#toast span").textContent = msg;
   $("#toast").hidden = false;
+  $("#toast").style.animation = "none";
+  void $("#toast").offsetWidth;
+  $("#toast").style.animation = "";
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => $("#toast").hidden = true, 8000);
+  confirmChange(msg);
 }
 $("#undoBtn").onclick = () => {
   if (!undoState) return;
@@ -1335,6 +1361,20 @@ $("#goals").onsubmit = e => {
   g.saved = Math.max(0, Number((Number(g.saved) + Number(e.target.elements.v.value)).toFixed(2)));
   persist(); render();
 };
+
+document.addEventListener("pointerdown", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  b.classList.add("is-pressed");
+  clearTimeout(b._pressTimer);
+  b._pressTimer = setTimeout(() => b.classList.remove("is-pressed"), 220);
+}, { passive: true });
+["pointerup", "pointercancel", "pointerleave"].forEach(ev => {
+  document.addEventListener(ev, e => {
+    const b = e.target.closest?.("button");
+    if (b) setTimeout(() => b.classList.remove("is-pressed"), 90);
+  }, { passive: true });
+});
 
 document.onclick = e => {
   const b = e.target.closest("button");
@@ -1422,7 +1462,7 @@ document.onclick = e => {
   } else if (b.id === "budgetModeBtn") {
     state.budgeting = !isBudgeting();
     persist(); fields(); render();
-    $("#status").textContent = isBudgeting() ? "Budgeting enabled." : "Switched to expense tracking only.";
+    confirmChange(isBudgeting() ? "Budgeting enabled." : "Switched to expense tracking only.", $("#budgetModeBtn"));
   } else if (b.dataset.pay) {
     const bill = state.bills.find(x => x.id === b.dataset.pay);
     if (!bill) return;
