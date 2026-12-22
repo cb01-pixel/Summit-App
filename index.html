@@ -257,6 +257,9 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 #cats .row:nth-child(3n){background:var(--sec-pine)}
 #list .row:nth-child(even){background:var(--sec-slate)}
 #spend{background:var(--card);border:1px solid var(--line);border-radius:1.05rem;padding:.85rem;box-shadow:var(--shadow)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:.4rem 0}.cal small{text-align:center;color:var(--mute)}
+.day{aspect-ratio:1;min-height:2rem;padding:0;border:1px solid var(--line);border-radius:.4rem;color:var(--ink);font-size:.8rem}.day.sel{outline:2px solid var(--ink)}
+.bar{height:.55rem;border-radius:1rem;margin:.15rem 0}.filters{display:flex;gap:.4rem;flex-wrap:wrap}.filters input{flex:1;min-width:11rem}
 </style></head><body><main>
 <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
   <defs>
@@ -308,6 +311,7 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 <p id="month"></p>
 <h1 id="left">…</h1>
 <p id="sum">Loading your budget</p>
+<p id="forecast" class="meta"></p>
 <p id="pace" class="pacing"></p>
 
 <nav>
@@ -360,6 +364,9 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
   </div>
 
   <h2>Recent activity</h2>
+  <label class="meta" for="q">Find an entry</label>
+  <div class="filters"><input id="q" type="search" placeholder="Name, category, account, date or amount" aria-label="Search entries" autocomplete="off"><select id="qtype" aria-label="Show entry type"><option value="">All types</option><option value="tx">Money out</option><option value="in">Money in</option><option value="move">Transfers</option></select></div>
+  <p id="qsum" class="meta"><span></span> <button type="button" id="qclear" class="link" hidden>Clear search</button></p>
   <div id="list"></div>
 </section>
 
@@ -370,11 +377,18 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
     <div id="mixLegend" class="legend"></div>
   </div>
 
+  <h2>This month vs last</h2>
+  <div class="panel" id="catTrend"></div>
+
+  <h2>Spending calendar</h2>
+  <div class="panel" id="cal"></div>
+
   <h2>Categories</h2>
   <div id="cats"></div>
   <form id="newcat">
     <input name="name" placeholder="Category name" aria-label="Category name" required>
     <input name="limit" type="number" min="0" step="1" placeholder="Monthly limit (£, optional)" aria-label="Monthly limit, optional">
+    <label><input type="checkbox" name="roll"> Roll unspent money into next month</label>
     <button type="submit">Save category</button>
   </form>
 </section>
@@ -647,11 +661,67 @@ function stopEdit() {
   $("#cancelTx").hidden = true;
 }
 
+const nextMonthKey = m => today(new Date(+m.slice(0, 4), +m.slice(5, 7), 1)).slice(0, 7);
+
+let calMonth = ym, calSel = null;
+function renderCalendar() {
+  const [y, m] = calMonth.split("-").map(Number);
+  const days = new Date(y, m, 0).getDate(), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const spend = {}, items = {};
+  for (const t of state.tx) {
+    if (t.kind !== "tx" || (t.date || "").slice(0, 7) !== calMonth) continue;
+    const d = +t.date.slice(8, 10);
+    spend[d] = (spend[d] || 0) + Number(t.amt);
+    (items[d] ||= []).push(`${t.note || t.cat || "Spend"} ${gbp(t.amt)}`);
+  }
+  const max = Math.max(0, ...Object.values(spend));
+  let cells = ["M", "T", "W", "T", "F", "S", "S"].map(d => `<small>${d}</small>`).join("") + "<i></i>".repeat(lead);
+  for (let d = 1; d <= days; d++) {
+    const v = spend[d] || 0, pct = max ? Math.round(12 + 48 * v / max) : 0;
+    cells += `<button type="button" class="day${calSel === d ? " sel" : ""}" data-day="${d}" aria-label="${d}: ${gbp(v)} spent" style="background:${v ? `color-mix(in srgb,var(--go) ${pct}%,var(--card))` : "transparent"}">${d}</button>`;
+  }
+  const total = Object.values(spend).reduce((a, b) => a + b, 0);
+  $("#cal").innerHTML = `<div class="top"><button type="button" class="link" data-cal="-1" aria-label="Previous month">‹</button><strong>${new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</strong><button type="button" class="link" data-cal="1" aria-label="Next month"${calMonth >= ym ? " disabled" : ""}>›</button></div><div class="cal">${cells}</div>
+    <span class="meta">${calSel && items[calSel] ? `${calSel} ${new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "short" })}: ${items[calSel].map(esc).join(", ")}` : calSel ? `Nothing spent on the ${calSel}th` : `${gbp(total)} spent. Darker days cost more. Tap a day.`}</span>`;
+}
+
+function renderCatTrend(cm) {
+  const prev = today(new Date(now.getFullYear(), now.getMonth() - 1, 1)).slice(0, 7), names = new Set();
+  for (const k of Object.keys(cm)) names.add(k.slice(k.indexOf("|") + 1));
+  const rows = [...names].map(n => ({ n, cur: cm[`${ym}|${n}`] || 0, last: cm[`${prev}|${n}`] || 0 }))
+    .filter(r => r.cur || r.last).sort((a, b) => Math.max(b.cur, b.last) - Math.max(a.cur, a.last)).slice(0, 8);
+  const max = Math.max(1, ...rows.map(r => Math.max(r.cur, r.last)));
+  $("#catTrend").innerHTML = rows.map(r => {
+    const d = r.cur - r.last;
+    return `<div class="row"><div class="top"><span>${esc(r.n || "No category")}</span><span>${gbp(r.cur)} <span class="meta" style="display:inline">${d === 0 ? "same" : (d > 0 ? "+" : "−") + gbp(Math.abs(d))}</span></span></div>
+    <div class="bar" style="width:${100 * r.cur / max}%;background:var(--go)"></div><div class="bar" style="width:${100 * r.last / max}%;background:var(--line)"></div></div>`;
+  }).join("") + (rows.length ? `<span class="meta">Blue: this month. Pale: last month.</span>` : "<p>Log spending to compare months.</p>");
+}
+
+function renderForecast(spent, budget, budgeting) {
+  const d = now.getDate(), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), el = $("#forecast");
+  const reg = state.tx.filter(t => t.kind === "tx" && t.id.startsWith("reg-") && (t.date || "").startsWith(ym)).reduce((a, t) => a + Number(t.amt), 0);
+  if (d < 3 || d >= dim || spent - reg <= 0) { el.textContent = ""; return; }
+  let upcoming = 0;
+  for (const b of state.bills) {
+    if (b.kind !== "tx" || !b.from) continue;
+    if (billFreq(b) === "monthly") { if (b.from === ym && b.day > d) upcoming += Number(b.amt); }
+    else {
+      let c = b.nextDate || b.from, g = 0;
+      if (c.length === 7) c += "-01";
+      while (c.startsWith(ym) && g++ < 10) { if (c > today()) upcoming += Number(b.amt); c = stepBillDate(c, billFreq(b)); }
+    }
+  }
+  const est = spent + Math.max(0, spent - reg) / d * (dim - d) + upcoming;
+  const vs = budgeting && budget > 0 ? (est <= budget ? `, ${gbp(budget - est)} under budget` : `, ${gbp(est - budget)} over budget`) : "";
+  el.textContent = `At this pace you’ll spend about ${gbp(est)} by month end${vs}.`;
+}
+
 function computeSummary() {
   const spentByAcct = new Map();
   const byMonth = new Map();
   const monthTx = [];
-  const spentByCat = {};
+  const spentByCat = {}, catMonth = {};
 
   for (const t of state.tx) {
     const v = Number(t.amt) || 0;
@@ -662,6 +732,7 @@ function computeSummary() {
     if (t.kind === "tx") {
       spentByAcct.set(t.acct, (spentByAcct.get(t.acct) || 0) + v);
       mb.out += v;
+      catMonth[`${mKey}|${t.cat}`] = (catMonth[`${mKey}|${t.cat}`] || 0) + v;
       if (mKey === ym) {
         monthTx.push(t);
         spentByCat[t.cat] = (spentByCat[t.cat] || 0) + v;
@@ -692,7 +763,11 @@ function computeSummary() {
 
   const cats = state.cats.map(c => {
     const hasLimit = c.limit !== null && c.limit !== undefined && c.limit !== "" && Number.isFinite(Number(c.limit));
-    return { ...c, hasLimit, eff: hasLimit ? Number(c.limit) + (shifted.get(c.name) || 0) : null };
+    let carry = 0;
+    if (hasLimit && c.roll) {
+      for (let m = c.rollFrom || ym; m < ym; m = nextMonthKey(m)) carry = Math.max(0, carry + Number(c.limit) - (catMonth[`${m}|${c.name}`] || 0));
+    }
+    return { ...c, hasLimit, carry, eff: hasLimit ? Number(c.limit) + carry + (shifted.get(c.name) || 0) : null };
   });
   const acctBalances = new Map();
   let worth = 0, cashWorth = 0, invValue = 0, invCost = 0;
@@ -720,7 +795,7 @@ function computeSummary() {
 
   return {
     monthTx, cats, spentByCat, budgetTotal, spentTotal, inTotal,
-    worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth
+    worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth, catMonth
   };
 }
 
@@ -890,7 +965,7 @@ $("#spend").onchange = fields;
 function render() {
   const {
     monthTx, cats, spentByCat, budgetTotal, spentTotal, inTotal,
-    worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth
+    worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth, catMonth
   } = computeSummary();
 
   const budgeting = isBudgeting();
@@ -956,7 +1031,7 @@ function render() {
     }
     const rem = c.eff - s;
     const pct = rem < 0 ? 100 : c.eff ? Math.min(100, 100 * rem / c.eff) : 0;
-    return `<div class="row${rem < 0 ? " over" : ""}"><div class="top"><span>${esc(c.name)}</span><span>${gbp(Math.abs(rem))} ${rem < 0 ? "over" : "left"} <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div><div class="bar trail${rem < 0 ? " over" : ""}"><i style="width:${pct}%"></i></div></div>`;
+    return `<div class="row${rem < 0 ? " over" : ""}"><div class="top"><span>${esc(c.name)}${c.carry > 0 ? ` <span class="badge">+${gbp(c.carry)} rolled over</span>` : ""}</span><span>${gbp(Math.abs(rem))} ${rem < 0 ? "over" : "left"} <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div><div class="bar trail${rem < 0 ? " over" : ""}"><i style="width:${pct}%"></i></div></div>`;
   }).join("") || "<p>No categories yet.</p>";
 
   const bills = [...state.bills].sort((a, b) => a.day - b.day);
@@ -975,14 +1050,20 @@ function render() {
     <span class="meta">${gbp(g.saved)} of ${gbp(g.target)} · ${Math.floor(p * 100)}%${p < 1 ? ` · ${gbp(g.target - g.saved)} to go` : " · reached"}</span></div>`;
   }).join("") || "<p>No goals yet. Add one to start a climb.</p>";
 
-  $("#list").innerHTML = [...state.tx].sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.createdAt - a.createdAt).slice(0, 30).map(t => {
+  const qv = $("#q").value.trim().toLowerCase(), qt = $("#qtype").value;
+  const matched = state.tx.filter(t => (!qt || t.kind === qt) && (!qv || [t.note, t.cat, t.to, acctById(t.acct)?.name, acctById(t.to)?.name, t.date, t.amt].join(" ").toLowerCase().includes(qv)));
+  const mOut = matched.filter(t => t.kind === "tx").reduce((a, t) => a + Number(t.amt), 0), mIn = matched.filter(t => t.kind === "in").reduce((a, t) => a + Number(t.amt), 0);
+  const filtering = Boolean(qv || qt);
+  $("#qsum span").textContent = filtering ? `${matched.length} found · ${gbp(mOut)} out · ${gbp(mIn)} in` : "";
+  $("#qclear").hidden = !filtering;
+  $("#list").innerHTML = [...matched].sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.createdAt - a.createdAt).slice(0, qv || qt ? 100 : 30).map(t => {
     const a1 = acctById(t.acct)?.name || "";
     const a2 = acctById(t.to)?.name || "";
     const title = t.note || { tx: t.cat, in: "Money in", interest: "Interest", move: "Account move", shift: "Budget move" }[t.kind];
     const detail = t.kind === "move" ? `${a1} → ${a2}` : t.kind === "shift" ? `${t.cat} → ${t.to}` : [t.cat, a1].filter(Boolean).join(", ");
     const sign = (t.kind === "in" || t.kind === "interest") ? "+" : t.kind === "tx" ? "−" : "";
     return `<div class="top row"><span>${esc(title)}<br><small>${esc([t.date, detail].filter(Boolean).join(" · "))}</small></span><span>${t.amt < 0 ? "−" + gbp(-t.amt) : sign + gbp(t.amt)} ${t.kind === "interest" ? "" : `<button class="link" data-edit-tx="${esc(t.id)}">Edit</button>`}<button class="link" data-del-tx="${esc(t.id)}" aria-label="Delete entry">✕</button></span></div>`;
-  }).join("") || "<p>Nothing logged yet.</p>";
+  }).join("") || (filtering ? "<p>No entries match. Try a different word or choose All types.</p>" : "<p>Nothing logged yet.</p>");
 
   $("#accts").innerHTML = state.accts.map(a => {
     const bal = acctBalances.get(a.id) ?? Number(a.base || 0);
@@ -1002,6 +1083,9 @@ function render() {
     return `<div class="panel${bal < 0 ? " over" : ""}${closed ? " muted-acct" : ""}"><div class="top"><span style="min-width:0;overflow-wrap:anywhere"><strong>${esc(a.name)}</strong>${badges}</span><span style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.2rem;flex-shrink:0">${gbp(bal)} ${isInvestment(a) && !closed ? `<button class="link" data-value="${esc(a.id)}">Update value</button>` : ""}<button class="link" data-edit-acct="${esc(a.id)}">Edit</button><button class="link" data-del-acct="${esc(a.id)}" aria-label="Delete ${esc(a.name)}">✕</button></span></div>${details ? `<span class="meta">${esc(details)}</span>` : ""}</div>`;
   }).join("") || "<p>No accounts yet.</p>";
 
+  renderCalendar();
+  renderCatTrend(catMonth);
+  renderForecast(spentTotal, budgetTotal, budgeting);
   syncThemeMeta();
   renderReminders();
   recordSnapshot(worth, invValue, invCost);
@@ -1260,8 +1344,9 @@ $("#newcat").onsubmit = e => {
   const rawLimit = f.limit.value.trim();
   const limit = rawLimit === "" ? null : Number(rawLimit);
   const existing = state.cats.find(c => c.name.toLowerCase() === name.toLowerCase());
-  if (existing) existing.limit = limit;
-  else state.cats.push({ id: uid("cat"), name, limit });
+  const roll = f.roll.checked;
+  if (existing) { existing.limit = limit; existing.roll = roll; if (roll && !existing.rollFrom) existing.rollFrom = ym; }
+  else state.cats.push({ id: uid("cat"), name, limit, roll, rollFrom: roll ? ym : "" });
   e.target.reset();
   persist(); render(); confirmChange("Saved category.", $("#newcat"));
 };
@@ -1376,10 +1461,18 @@ document.addEventListener("pointerdown", e => {
   }, { passive: true });
 });
 
+$("#q").oninput = $("#qtype").onchange = render;
+$("#qclear").onclick = () => { $("#q").value = ""; $("#qtype").value = ""; render(); $("#q").focus(); };
+
 document.onclick = e => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.editTx) {
+  if (b.dataset.cal) {
+    calMonth = today(new Date(+calMonth.slice(0, 4), +calMonth.slice(5) - 1 + Number(b.dataset.cal), 1)).slice(0, 7);
+    calSel = null; renderCalendar();
+  } else if (b.dataset.day) {
+    calSel = calSel === Number(b.dataset.day) ? null : Number(b.dataset.day); renderCalendar();
+  } else if (b.dataset.editTx) {
     const t = state.tx.find(x => x.id === b.dataset.editTx), f = $("#spend").elements;
     if (!t) return;
     editingTx = t.id;
