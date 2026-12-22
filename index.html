@@ -333,6 +333,8 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
     </div>
     <input name="amt" type="number" step="0.01" min="0.01" placeholder="Amount (£)" aria-label="Amount" required>
     <select name="cat" aria-label="Category"></select>
+    <button type="button" id="addSplit" class="link">Split between categories</button>
+    <div id="splitWrap" style="flex-basis:100%"><div id="splitRows"></div><span id="splitHint" class="meta"></span></div>
     <select name="acct" aria-label="Account"></select>
     <select name="to" aria-label="To account" hidden></select>
     <select name="cat2" aria-label="To category" hidden></select>
@@ -371,13 +373,14 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 </section>
 
 <section data-v="budget">
+  <div class="top"><button type="button" class="link" data-bm="-1" aria-label="Previous month">‹</button><strong id="bmLabel"></strong><button type="button" class="link" data-bm="1" id="bmNext" aria-label="Next month">›</button></div>
   <h2>Spending mix</h2>
   <div class="panel chart-wrap">
     <div id="mixChart"></div>
     <div id="mixLegend" class="legend"></div>
   </div>
 
-  <h2>This month vs last</h2>
+  <h2 id="trendH">This month vs last</h2>
   <div class="panel" id="catTrend"></div>
 
   <h2>Spending calendar</h2>
@@ -390,6 +393,7 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
     <input name="limit" type="number" min="0" step="1" placeholder="Monthly limit (£, optional)" aria-label="Monthly limit, optional">
     <label><input type="checkbox" name="roll"> Roll unspent money into next month</label>
     <button type="submit">Save category</button>
+    <button type="button" id="cancelCat" class="link" hidden>Cancel</button>
   </form>
 </section>
 
@@ -408,6 +412,7 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
     <input name="day" type="number" min="1" max="31" placeholder="Day due (1–31)" aria-label="Day due" required>
     <input name="start" type="date" aria-label="Start date (for weekly/yearly)" hidden>
     <button type="submit">Add payment</button>
+    <button type="button" id="cancelBill" class="link" hidden>Cancel</button>
   </form>
 
   <h2>Savings goals</h2>
@@ -656,6 +661,7 @@ function reverseCost(t) {
   }
 }
 function stopEdit() {
+  $("#splitRows").innerHTML = "";
   editingTx = null;
   $("#spend button[type=submit]").textContent = "Add";
   $("#cancelTx").hidden = true;
@@ -663,7 +669,7 @@ function stopEdit() {
 
 const nextMonthKey = m => today(new Date(+m.slice(0, 4), +m.slice(5, 7), 1)).slice(0, 7);
 
-let calMonth = ym, calSel = null;
+let calMonth = ym, calSel = null, viewMonth = ym;
 function renderCalendar() {
   const [y, m] = calMonth.split("-").map(Number);
   const days = new Date(y, m, 0).getDate(), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
@@ -685,17 +691,17 @@ function renderCalendar() {
     <span class="meta">${calSel && items[calSel] ? `${calSel} ${new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "short" })}: ${items[calSel].map(esc).join(", ")}` : calSel ? `Nothing spent on the ${calSel}th` : `${gbp(total)} spent. Darker days cost more. Tap a day.`}</span>`;
 }
 
-function renderCatTrend(cm) {
-  const prev = today(new Date(now.getFullYear(), now.getMonth() - 1, 1)).slice(0, 7), names = new Set();
+function renderCatTrend(cm, month = ym) {
+  const prev = today(new Date(+month.slice(0, 4), +month.slice(5) - 2, 1)).slice(0, 7), names = new Set();
   for (const k of Object.keys(cm)) names.add(k.slice(k.indexOf("|") + 1));
-  const rows = [...names].map(n => ({ n, cur: cm[`${ym}|${n}`] || 0, last: cm[`${prev}|${n}`] || 0 }))
+  const rows = [...names].map(n => ({ n, cur: cm[`${month}|${n}`] || 0, last: cm[`${prev}|${n}`] || 0 }))
     .filter(r => r.cur || r.last).sort((a, b) => Math.max(b.cur, b.last) - Math.max(a.cur, a.last)).slice(0, 8);
   const max = Math.max(1, ...rows.map(r => Math.max(r.cur, r.last)));
   $("#catTrend").innerHTML = rows.map(r => {
     const d = r.cur - r.last;
     return `<div class="row"><div class="top"><span>${esc(r.n || "No category")}</span><span>${gbp(r.cur)} <span class="meta" style="display:inline">${d === 0 ? "same" : (d > 0 ? "+" : "−") + gbp(Math.abs(d))}</span></span></div>
     <div class="bar" style="width:${100 * r.cur / max}%;background:var(--go)"></div><div class="bar" style="width:${100 * r.last / max}%;background:var(--line)"></div></div>`;
-  }).join("") + (rows.length ? `<span class="meta">Blue: this month. Pale: last month.</span>` : "<p>Log spending to compare months.</p>");
+  }).join("") + (rows.length ? `<span class="meta">Blue: this month. Pale: the month before.</span>` : "<p>Log spending to compare months.</p>");
 }
 
 function renderForecast(spent, budget, budgeting) {
@@ -717,7 +723,7 @@ function renderForecast(spent, budget, budgeting) {
   el.textContent = `At this pace you’ll spend about ${gbp(est)} by month end${vs}.`;
 }
 
-function computeSummary() {
+function computeSummary(month = ym) {
   const spentByAcct = new Map();
   const byMonth = new Map();
   const monthTx = [];
@@ -730,25 +736,26 @@ function computeSummary() {
     const mb = byMonth.get(mKey);
 
     if (t.kind === "tx") {
+      const parts = t.splits?.length ? t.splits : [{ cat: t.cat, amt: v }];
       spentByAcct.set(t.acct, (spentByAcct.get(t.acct) || 0) + v);
       mb.out += v;
-      catMonth[`${mKey}|${t.cat}`] = (catMonth[`${mKey}|${t.cat}`] || 0) + v;
-      if (mKey === ym) {
+      for (const p of parts) catMonth[`${mKey}|${p.cat}`] = (catMonth[`${mKey}|${p.cat}`] || 0) + Number(p.amt);
+      if (mKey === month) {
         monthTx.push(t);
-        spentByCat[t.cat] = (spentByCat[t.cat] || 0) + v;
+        for (const p of parts) spentByCat[p.cat] = (spentByCat[p.cat] || 0) + Number(p.amt);
       }
     } else if (t.kind === "in") {
       spentByAcct.set(t.acct, (spentByAcct.get(t.acct) || 0) - v);
       mb.in += v;
-      if (mKey === ym) monthTx.push(t);
+      if (mKey === month) monthTx.push(t);
     } else if (t.kind === "interest") {
       spentByAcct.set(t.acct, (spentByAcct.get(t.acct) || 0) - v);
-      if (mKey === ym) monthTx.push(t);
+      if (mKey === month) monthTx.push(t);
     } else if (t.kind === "move") {
       spentByAcct.set(t.acct, (spentByAcct.get(t.acct) || 0) + v);
       spentByAcct.set(t.to, (spentByAcct.get(t.to) || 0) - v);
-      if (mKey === ym) monthTx.push(t);
-    } else if (t.kind === "shift" && mKey === ym) {
+      if (mKey === month) monthTx.push(t);
+    } else if (t.kind === "shift" && mKey === month) {
       monthTx.push(t);
     }
   }
@@ -763,9 +770,9 @@ function computeSummary() {
 
   const cats = state.cats.map(c => {
     const hasLimit = c.limit !== null && c.limit !== undefined && c.limit !== "" && Number.isFinite(Number(c.limit));
-    let carry = 0;
+    let carry = (c.rollFrom || ym) <= month ? Number(c.carry0) || 0 : 0;
     if (hasLimit && c.roll) {
-      for (let m = c.rollFrom || ym; m < ym; m = nextMonthKey(m)) carry = Math.max(0, carry + Number(c.limit) - (catMonth[`${m}|${c.name}`] || 0));
+      for (let m = c.rollFrom || ym; m < month; m = nextMonthKey(m)) carry = Math.max(0, carry + Number(c.limit) - (catMonth[`${m}|${c.name}`] || 0));
     }
     return { ...c, hasLimit, carry, eff: hasLimit ? Number(c.limit) + carry + (shifted.get(c.name) || 0) : null };
   });
@@ -788,7 +795,7 @@ function computeSummary() {
     if ((a.status || "active") !== "closed") activeAccts.push(a);
   }
 
-  const curMonth = byMonth.get(ym) || { in: 0, out: 0 };
+  const curMonth = byMonth.get(month) || { in: 0, out: 0 };
   const budgetTotal = cats.reduce((s, c) => s + (c.hasLimit ? c.eff : 0), 0);
   const spentTotal = curMonth.out;
   const inTotal = curMonth.in;
@@ -967,6 +974,7 @@ function render() {
     monthTx, cats, spentByCat, budgetTotal, spentTotal, inTotal,
     worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth, catMonth
   } = computeSummary();
+  const bv = viewMonth === ym ? { cats, spentByCat, spentTotal, budgetTotal } : computeSummary(viewMonth);
 
   const budgeting = isBudgeting();
   $("#month").textContent = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
@@ -995,7 +1003,7 @@ function render() {
   renderInvChart(invValue, invCost);
   renderNwChart();
   renderIsaPanel();
-  renderMixChart(cats, spentByCat);
+  renderMixChart(bv.cats, bv.spentByCat);
 
   const f = $("#spend").elements;
   const prevCat = f.cat.value, prevCat2 = f.cat2.value, prevAcct = f.acct.value, prevTo = f.to.value;
@@ -1011,6 +1019,7 @@ function render() {
   if (activeAccts.some(a => a.id === prevTo)) f.to.value = prevTo;
   else if (activeAccts[1]) f.to.value = activeAccts[1].id;
   fields();
+  syncSplit();
   f.date.max = today();
   f.date.value ||= today();
   const r = $("#newbill").elements;
@@ -1020,18 +1029,18 @@ function render() {
     if ([...el.options].some(o => o.value === was)) el.value = was;
   }
 
-  $("#cats").innerHTML = cats.map(c => {
-    const s = spentByCat[c.name] || 0;
+  $("#cats").innerHTML = bv.cats.map(c => {
+    const s = bv.spentByCat[c.name] || 0;
     if (!budgeting) {
-      const share = spentTotal > 0 ? Math.min(100, (s / spentTotal) * 100) : 0;
-      return `<div class="row"><div class="top"><span>${esc(c.name)}</span><span>${gbp(s)} <span class="meta" style="display:inline">${share.toFixed(0)}%</span> <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div><div class="bar"><i style="width:${share}%"></i></div></div>`;
+      const share = bv.spentTotal > 0 ? Math.min(100, (s / bv.spentTotal) * 100) : 0;
+      return `<div class="row"><div class="top"><span>${esc(c.name)}</span><span>${gbp(s)} <span class="meta" style="display:inline">${share.toFixed(0)}%</span> <button class="link" data-edit-cat="${esc(c.id)}">Edit</button> <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div><div class="bar"><i style="width:${share}%"></i></div></div>`;
     }
     if (!c.hasLimit) {
-      return `<div class="row"><div class="top"><span>${esc(c.name)} <span class="badge">No limit</span></span><span>${gbp(s)} spent <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div></div>`;
+      return `<div class="row"><div class="top"><span>${esc(c.name)} <span class="badge">No limit</span></span><span>${gbp(s)} spent <button class="link" data-edit-cat="${esc(c.id)}">Edit</button> <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div></div>`;
     }
     const rem = c.eff - s;
     const pct = rem < 0 ? 100 : c.eff ? Math.min(100, 100 * rem / c.eff) : 0;
-    return `<div class="row${rem < 0 ? " over" : ""}"><div class="top"><span>${esc(c.name)}${c.carry > 0 ? ` <span class="badge">+${gbp(c.carry)} rolled over</span>` : ""}</span><span>${gbp(Math.abs(rem))} ${rem < 0 ? "over" : "left"} <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div><div class="bar trail${rem < 0 ? " over" : ""}"><i style="width:${pct}%"></i></div></div>`;
+    return `<div class="row${rem < 0 ? " over" : ""}"><div class="top"><span>${esc(c.name)}${c.carry > 0 ? ` <span class="badge">+${gbp(c.carry)} rolled over</span>` : ""}</span><span>${gbp(Math.abs(rem))} ${rem < 0 ? "over" : "left"} <button class="link" data-edit-cat="${esc(c.id)}">Edit</button> <button class="link" data-del-cat="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">✕</button></span></div><div class="bar trail${rem < 0 ? " over" : ""}"><i style="width:${pct}%"></i></div></div>`;
   }).join("") || "<p>No categories yet.</p>";
 
   const bills = [...state.bills].sort((a, b) => a.day - b.day);
@@ -1039,7 +1048,7 @@ function render() {
   $("#bills").innerHTML = bills.map(b => {
     const fr = billFreq(b);
     const sched = fr === "monthly" ? `Day ${esc(b.day)}` : `${freqLabel[fr] || fr} · ${esc((b.nextDate || b.from || "").slice(0, 10))}`;
-    return `<div class="top row"><span>${esc(b.name)}<br><small>${sched} · ${b.from ? "adds itself" : "reminder only"}</small></span><span>${gbp(b.amt)} ${b.from ? "" : `<button class="link" data-pay="${esc(b.id)}">Log</button>`}<button class="link" data-del-bill="${esc(b.id)}" aria-label="Delete bill">✕</button></span></div>`;
+    return `<div class="top row"><span>${esc(b.name)}<br><small>${sched} · ${b.from ? "adds itself" : "reminder only"}</small></span><span>${gbp(b.amt)} ${b.from ? "" : `<button class="link" data-pay="${esc(b.id)}">Log</button>`}<button class="link" data-edit-bill="${esc(b.id)}">Edit</button> <button class="link" data-del-bill="${esc(b.id)}" aria-label="Delete bill">✕</button></span></div>`;
   }).join("") || "<p>No bills yet.</p>";
 
   $("#goals").innerHTML = state.goals.map(g => {
@@ -1051,7 +1060,7 @@ function render() {
   }).join("") || "<p>No goals yet. Add one to start a climb.</p>";
 
   const qv = $("#q").value.trim().toLowerCase(), qt = $("#qtype").value;
-  const matched = state.tx.filter(t => (!qt || t.kind === qt) && (!qv || [t.note, t.cat, t.to, acctById(t.acct)?.name, acctById(t.to)?.name, t.date, t.amt].join(" ").toLowerCase().includes(qv)));
+  const matched = state.tx.filter(t => (!qt || t.kind === qt) && (!qv || [t.note, t.cat, t.splits?.map(p => p.cat).join(" "), t.to, acctById(t.acct)?.name, acctById(t.to)?.name, t.date, t.amt].join(" ").toLowerCase().includes(qv)));
   const mOut = matched.filter(t => t.kind === "tx").reduce((a, t) => a + Number(t.amt), 0), mIn = matched.filter(t => t.kind === "in").reduce((a, t) => a + Number(t.amt), 0);
   const filtering = Boolean(qv || qt);
   $("#qsum span").textContent = filtering ? `${matched.length} found · ${gbp(mOut)} out · ${gbp(mIn)} in` : "";
@@ -1060,7 +1069,7 @@ function render() {
     const a1 = acctById(t.acct)?.name || "";
     const a2 = acctById(t.to)?.name || "";
     const title = t.note || { tx: t.cat, in: "Money in", interest: "Interest", move: "Account move", shift: "Budget move" }[t.kind];
-    const detail = t.kind === "move" ? `${a1} → ${a2}` : t.kind === "shift" ? `${t.cat} → ${t.to}` : [t.cat, a1].filter(Boolean).join(", ");
+    const detail = t.kind === "move" ? `${a1} → ${a2}` : t.kind === "shift" ? `${t.cat} → ${t.to}` : [t.splits?.length ? t.splits.map(p => `${p.cat || "No category"} ${gbp(p.amt)}`).join(" + ") : t.cat, a1].filter(Boolean).join(", ");
     const sign = (t.kind === "in" || t.kind === "interest") ? "+" : t.kind === "tx" ? "−" : "";
     return `<div class="top row"><span>${esc(title)}<br><small>${esc([t.date, detail].filter(Boolean).join(" · "))}</small></span><span>${t.amt < 0 ? "−" + gbp(-t.amt) : sign + gbp(t.amt)} ${t.kind === "interest" ? "" : `<button class="link" data-edit-tx="${esc(t.id)}">Edit</button>`}<button class="link" data-del-tx="${esc(t.id)}" aria-label="Delete entry">✕</button></span></div>`;
   }).join("") || (filtering ? "<p>No entries match. Try a different word or choose All types.</p>" : "<p>Nothing logged yet.</p>");
@@ -1084,7 +1093,11 @@ function render() {
   }).join("") || "<p>No accounts yet.</p>";
 
   renderCalendar();
-  renderCatTrend(catMonth);
+  const monthName = new Date(+viewMonth.slice(0, 4), +viewMonth.slice(5) - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  $("#bmLabel").textContent = viewMonth === ym ? `This month (${monthName})` : monthName;
+  $("#bmNext").disabled = viewMonth >= ym;
+  $("#trendH").textContent = viewMonth === ym ? "This month vs last" : `${monthName} vs the month before`;
+  renderCatTrend(catMonth, viewMonth);
   renderForecast(spentTotal, budgetTotal, budgeting);
   syncThemeMeta();
   renderReminders();
@@ -1303,7 +1316,10 @@ $("#cancelAcctBtn").onclick = resetAcctForm;
 $("#spend").onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements, kind = f.type.value, amt = Number(f.amt.value);
+  const rows = kind === "tx" ? [...document.querySelectorAll("#splitRows .filters")].map(r => ({ cat: r.querySelector("select").value, amt: Number(r.querySelector("input").value) })).filter(r => r.amt > 0) : [];
+  const splitSum = rows.reduce((a, r) => a + r.amt, 0);
   const err =
+    rows.length && splitSum >= amt - 0.004 ? "Split amounts must add up to less than the total." :
     kind === "move" && (!f.acct.value || f.acct.value === f.to.value) ? "Choose two different active accounts." :
     kind === "shift" && (!f.cat.value || f.cat.value === f.cat2.value) ? "Choose two different categories." :
     kind === "shift" && (state.cats.find(c => c.name === f.cat.value)?.limit == null) ? "Choose a source category with a monthly limit." :
@@ -1321,6 +1337,7 @@ $("#spend").onsubmit = e => {
     date: f.date.value || today(),
     createdAt: Date.now()
   });
+  if (rows.length) entry.splits = [{ cat: entry.cat, amt: Number((amt - splitSum).toFixed(2)) }, ...rows];
   const old = state.tx.find(t => t.id === editingTx);
   if (old) {
     reverseCost(old);
@@ -1333,22 +1350,101 @@ $("#spend").onsubmit = e => {
   for (const bill of state.bills) if (kind === "tx" && entry.note === bill.name && entry.date.startsWith(ym)) bill.paid = ym;
   state.tx.push(entry);
   f.amt.value = ""; f.note.value = "";
+  $("#splitRows").innerHTML = ""; splitHint();
   persist();
   render();
   confirmChange("Logged entry.", $("#spend"));
 };
 
+let editingCat = null, mergeOk = "";
+function addSplitRow(cat = "", amt = "") {
+  const div = document.createElement("div");
+  div.className = "filters";
+  div.innerHTML = `<select aria-label="Split category">${$("#spend").elements.cat.innerHTML}</select><input type="number" step="0.01" min="0.01" placeholder="£ for this category" aria-label="Split amount"><button type="button" class="link" data-rmsplit aria-label="Remove split">✕</button>`;
+  if (cat) div.querySelector("select").value = cat;
+  div.querySelector("input").value = amt;
+  $("#splitRows").append(div);
+  splitHint();
+}
+function splitHint() {
+  const f = $("#spend").elements, rows = [...document.querySelectorAll("#splitRows input")];
+  const rest = (Number(f.amt.value) || 0) - rows.reduce((a, i) => a + (Number(i.value) || 0), 0);
+  $("#splitHint").textContent = !rows.length ? "" : rest > 0 ? `The rest (${gbp(rest)}) goes to ${f.cat.value || "the first category"}.` : "Split amounts must add up to less than the total.";
+}
+function syncSplit() {
+  const tx = $("#spend").elements.type.value === "tx";
+  $("#addSplit").hidden = !tx;
+  if (!tx) { $("#splitRows").innerHTML = ""; splitHint(); }
+}
+$("#spend").addEventListener("input", splitHint);
+$("#spend").addEventListener("change", () => { syncSplit(); splitHint(); });
+
+function resetCatForm() {
+  editingCat = null; mergeOk = "";
+  $("#newcat").reset();
+  $("#newcat").elements.name.disabled = false;
+  $("#newcat button[type=submit]").textContent = "Save category";
+  $("#cancelCat").hidden = true;
+}
+function renameCat(from, to) {
+  for (const t of state.tx) {
+    if (t.cat === from && (t.kind === "tx" || t.kind === "shift")) t.cat = to;
+    if (t.kind === "shift" && t.to === from) t.to = to;
+    for (const p of t.splits || []) if (p.cat === from) p.cat = to;
+  }
+  for (const b of state.bills) if (b.cat === from) b.cat = to;
+}
+$("#cancelCat").onclick = resetCatForm;
 $("#newcat").onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements, name = f.name.value.trim();
   const rawLimit = f.limit.value.trim();
   const limit = rawLimit === "" ? null : Number(rawLimit);
-  const existing = state.cats.find(c => c.name.toLowerCase() === name.toLowerCase());
   const roll = f.roll.checked;
-  if (existing) { existing.limit = limit; existing.roll = roll; if (roll && !existing.rollFrom) existing.rollFrom = ym; }
-  else state.cats.push({ id: uid("cat"), name, limit, roll, rollFrom: roll ? ym : "" });
-  e.target.reset();
+  const same = state.cats.find(c => c.name.toLowerCase() === name.toLowerCase() && c.id !== editingCat);
+  const cur = state.cats.find(c => c.id === editingCat) || (!editingCat && state.cats.find(c => c.name.toLowerCase() === name.toLowerCase()));
+  if (editingCat && same && mergeOk !== name.toLowerCase()) {
+    mergeOk = name.toLowerCase();
+    $("#status").textContent = `“${same.name}” already exists. Press Save again to merge them. This can’t be separated afterwards (you can Undo straight away).`;
+    return;
+  }
+  offerUndo(editingCat ? "Category updated" : "Saved category");
+  if (!cur) {
+    state.cats.push({ id: uid("cat"), name, limit, roll, rollFrom: roll ? ym : "", carry0: 0 });
+  } else {
+    const carryNow = computeSummary().cats.find(c => c.id === cur.id)?.carry || 0;
+    if (limit !== (cur.limit ?? null) || roll !== !!cur.roll) {
+      cur.carry0 = roll ? carryNow : 0;
+      cur.rollFrom = roll ? ym : "";
+    }
+    cur.limit = limit; cur.roll = roll;
+    if (same) {
+      renameCat(cur.name, same.name);
+      if (same.limit == null && cur.limit != null) same.limit = cur.limit;
+      if (cur.roll && !same.roll) { same.roll = true; same.rollFrom = cur.rollFrom || ym; same.carry0 = cur.carry0 || 0; }
+      state.cats = state.cats.filter(c => c.id !== cur.id);
+    } else if (name !== cur.name) {
+      renameCat(cur.name, name);
+      cur.name = name;
+    }
+  }
+  resetCatForm();
   persist(); render(); confirmChange("Saved category.", $("#newcat"));
+};
+$("#cats").onsubmit = e => {
+  e.preventDefault();
+  const c = state.cats.find(x => x.id === e.target.dataset.delcat);
+  if (!c) return;
+  const to = e.target.elements.to.value;
+  offerUndo("Category deleted");
+  if (to) renameCat(c.name, to);
+  else {
+    state.tx = state.tx.filter(t => !(t.kind === "shift" && (t.cat === c.name || t.to === c.name)));
+    for (const t of state.tx) { if (t.cat === c.name) t.cat = ""; for (const p of t.splits || []) if (p.cat === c.name) p.cat = ""; }
+    for (const b of state.bills) if (b.cat === c.name) b.cat = "";
+  }
+  state.cats = state.cats.filter(x => x.id !== c.id);
+  persist(); render();
 };
 $("#newbill").onchange = () => {
   const r = $("#newbill").elements;
@@ -1361,12 +1457,33 @@ $("#newbill").onchange = () => {
   r.start.required = !isMonthly;
   if (!isMonthly && !r.start.value) r.start.value = today();
 };
+let editingBill = null;
+function resetBillForm() {
+  editingBill = null;
+  $("#newbill").reset();
+  $("#newbill").onchange();
+  $("#newbill button[type=submit]").textContent = "Add payment";
+  $("#cancelBill").hidden = true;
+}
+$("#cancelBill").onclick = resetBillForm;
 $("#newbill").onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements, kind = f.kind.value, freq = f.freq.value || "monthly";
   const day = freq === "monthly" ? Number(f.day.value) : 1;
   if (!f.acct.value || (kind === "move" && f.acct.value === f.to.value)) {
     $("#status").textContent = "Choose an account (two different ones for a transfer).";
+    return;
+  }
+  const eb = state.bills.find(x => x.id === editingBill);
+  if (eb) {
+    const wasMonthly = billFreq(eb) === "monthly", nextM = today(new Date(now.getFullYear(), now.getMonth() + 1, 1)).slice(0, 7);
+    Object.assign(eb, { name: f.name.value.trim(), amt: Number(f.amt.value), kind, acct: f.acct.value, to: f.to.value, cat: f.cat.value, freq, day });
+    if (freq === "monthly") {
+      if (!wasMonthly || !eb.from) { const later = day < now.getDate(); eb.from = later ? nextM : ym; eb.paid = later ? ym : ""; delete eb.nextDate; }
+      else if (eb.from === ym && day < now.getDate()) { eb.from = nextM; eb.paid = ym; }
+    } else { eb.nextDate = f.start.value || today(); eb.from = eb.nextDate.slice(0, 7); }
+    resetBillForm();
+    postRegular(); render(); confirmChange("Updated. Past entries are unchanged.", $("#newbill"));
     return;
   }
   if (freq === "monthly") {
@@ -1467,7 +1584,24 @@ $("#qclear").onclick = () => { $("#q").value = ""; $("#qtype").value = ""; rende
 document.onclick = e => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.cal) {
+  if (b.dataset.editBill) {
+    const bl = state.bills.find(x => x.id === b.dataset.editBill), f = $("#newbill").elements;
+    editingBill = bl.id;
+    f.kind.value = bl.kind; f.freq.value = billFreq(bl); f.acct.value = bl.acct || ""; f.to.value = bl.to || ""; f.cat.value = bl.cat || "";
+    f.name.value = bl.name; f.amt.value = bl.amt; f.day.value = bl.day || ""; f.start.value = bl.nextDate || "";
+    $("#newbill").onchange();
+    $("#newbill button[type=submit]").textContent = "Save changes";
+    $("#cancelBill").hidden = false;
+    $("#newbill").scrollIntoView({ behavior: "smooth" }); f.name.focus();
+  } else if (b.dataset.bm) {
+    const [y, m] = viewMonth.split("-").map(Number), nv = today(new Date(y, m - 1 + Number(b.dataset.bm), 1)).slice(0, 7);
+    const earliest = state.tx.reduce((a, t) => (t.date || ym).slice(0, 7) < a ? (t.date || ym).slice(0, 7) : a, ym);
+    if (nv <= ym && nv >= earliest) { viewMonth = nv; calMonth = nv; calSel = null; render(); }
+  } else if (b.id === "addSplit") {
+    addSplitRow();
+  } else if (b.dataset.rmsplit !== undefined) {
+    b.closest(".filters").remove(); splitHint();
+  } else if (b.dataset.cal) {
     calMonth = today(new Date(+calMonth.slice(0, 4), +calMonth.slice(5) - 1 + Number(b.dataset.cal), 1)).slice(0, 7);
     calSel = null; renderCalendar();
   } else if (b.dataset.day) {
@@ -1485,6 +1619,8 @@ document.onclick = e => {
     fields();
     $("#spend button[type=submit]").textContent = "Save changes";
     $("#cancelTx").hidden = false;
+    $("#splitRows").innerHTML = "";
+    if (t.splits?.length) { f.cat.value = t.splits[0].cat; t.splits.slice(1).forEach(p => addSplitRow(p.cat, p.amt)); }
     $("#spend").scrollIntoView({ behavior: "smooth" });
   } else if (b.id === "cancelTx") {
     stopEdit();
@@ -1528,10 +1664,18 @@ document.onclick = e => {
     state.accts = state.accts.filter(a => a.id !== b.dataset.delAcct);
     if (editingAcctId === b.dataset.delAcct) resetAcctForm();
     persist(); render();
+  } else if (b.dataset.editCat) {
+    const c = state.cats.find(x => x.id === b.dataset.editCat), f = $("#newcat").elements;
+    editingCat = c.id; mergeOk = "";
+    f.name.value = c.name; f.limit.value = c.limit ?? ""; f.roll.checked = !!c.roll;
+    $("#newcat button[type=submit]").textContent = "Save changes";
+    $("#cancelCat").hidden = false;
+    $("#newcat").scrollIntoView({ behavior: "smooth" }); f.name.focus();
   } else if (b.dataset.delCat) {
-    offerUndo("Deleted");
-    state.cats = state.cats.filter(c => c.id !== b.dataset.delCat);
-    persist(); render();
+    const c = state.cats.find(x => x.id === b.dataset.delCat), row = b.closest(".row");
+    const used = state.tx.filter(t => t.cat === c.name || t.splits?.some(p => p.cat === c.name) || (t.kind === "shift" && t.to === c.name)).length + state.bills.filter(x => x.cat === c.name).length;
+    if (!used) { offerUndo("Deleted"); state.cats = state.cats.filter(x => x.id !== c.id); persist(); render(); }
+    else if (!row.querySelector("form")) row.insertAdjacentHTML("beforeend", `<form data-delcat="${esc(c.id)}"><span class="meta">${used} entries use “${esc(c.name)}”. Move them to:</span><select name="to" aria-label="Move entries to"><option value="">No category</option>${state.cats.filter(x => x.id !== c.id).map(x => `<option>${esc(x.name)}</option>`).join("")}</select><button type="submit">Delete category</button></form>`);
   } else if (b.dataset.delBill) {
     offerUndo("Deleted");
     state.bills = state.bills.filter(x => x.id !== b.dataset.delBill);
