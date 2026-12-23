@@ -264,6 +264,11 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 #lock[hidden]{display:none}#lock form{width:min(20rem,100%);flex-direction:column;text-align:center;align-items:stretch}
 body.locked main{visibility:hidden}
 .tag{color:var(--go)}
+[hidden]{display:none!important}
+details{flex-basis:100%}summary{cursor:pointer;color:var(--mute);padding:.3rem 0}
+.more{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.4rem}
+nav a[href="#accounts"]::before{background:var(--go);border-radius:50% 50% 1px 1px;transform:none}
+.paybar{display:flex;height:1.5rem;border-radius:.75rem;overflow:hidden;margin:.5rem 0;background:var(--line)}.paybar i{display:block;height:100%}
 </style></head><body><div id="lock" hidden><form id="lockForm"><strong style="font-size:1.4rem">Summit is locked</strong><input id="lockPin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="PIN" required><button class="main" type="submit">Unlock</button><span id="lockMsg" class="meta" role="alert"></span><button type="button" class="link" id="lockForgot">Forgot PIN?</button></form></div><main>
 <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
   <defs>
@@ -321,7 +326,8 @@ body.locked main{visibility:hidden}
 <nav>
   <a href="#home">Overview</a>
   <a href="#budget">Budget</a>
-  <a href="#plans">Bills &amp; goals</a>
+  <a href="#plans">Plans</a>
+  <a href="#accounts">Accounts</a>
   <a href="#settings">Settings</a>
 </nav>
 
@@ -330,21 +336,26 @@ body.locked main{visibility:hidden}
   <h2>Quick add</h2>
   <form id="spend">
     <div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:1rem">
-      <label><input type="radio" name="type" value="tx" checked> Out</label>
-      <label><input type="radio" name="type" value="in"> In</label>
-      <label><input type="radio" name="type" value="move"> Move accounts</label>
-      <label><input type="radio" name="type" value="shift"> Move budget</label>
+      <label><input type="radio" name="type" value="tx" checked> Money out</label>
+      <label><input type="radio" name="type" value="in"> Money in</label>
+      <label><input type="radio" name="type" value="move"> Transfer</label>
     </div>
     <input name="amt" type="number" step="0.01" min="0.01" placeholder="Amount (£)" aria-label="Amount" required>
     <select name="cat" aria-label="Category"></select>
-    <button type="button" id="addSplit" class="link">Split between categories</button>
-    <div id="splitWrap" style="flex-basis:100%"><div id="splitRows"></div><span id="splitHint" class="meta"></span></div>
     <select name="acct" aria-label="Account"></select>
     <select name="to" aria-label="To account" hidden></select>
     <select name="cat2" aria-label="To category" hidden></select>
-    <input name="date" type="date" aria-label="Date">
-    <input name="note" placeholder="Note (optional)" aria-label="Note">
-    <input name="tags" placeholder="Tags (optional), e.g. holiday, gift" aria-label="Tags" autocomplete="off">
+    <details id="moreAdd">
+      <summary>More: date, note, tags, split</summary>
+      <div class="more">
+        <input name="date" type="date" aria-label="Date">
+        <input name="note" placeholder="Note (optional)" aria-label="Note">
+        <input name="tags" placeholder="Tags (optional), e.g. holiday, gift" aria-label="Tags" autocomplete="off">
+        <button type="button" id="addSplit" class="link">Split between categories</button>
+        <div id="splitWrap" style="flex-basis:100%"><div id="splitRows"></div><span id="splitHint" class="meta"></span></div>
+        <label><input type="radio" name="type" value="shift"> Move budget between categories</label>
+      </div>
+    </details>
     <button class="main" type="submit">Add</button>
   </form>
   <button type="button" id="cancelTx" class="link" hidden>Cancel edit</button>
@@ -388,6 +399,9 @@ body.locked main{visibility:hidden}
   <h2 id="trendH">This month vs last</h2>
   <div class="panel" id="catTrend"></div>
 
+  <h2>Where your pay went</h2>
+  <div class="panel" id="payFlow"></div>
+
   <h2>Spending calendar</h2>
   <div class="panel" id="cal"></div>
 
@@ -414,21 +428,79 @@ body.locked main{visibility:hidden}
     <select name="acct" aria-label="Account" required></select>
     <select name="to" aria-label="To account (transfers)" hidden></select>
     <select name="cat" aria-label="Category"></select>
-    <input name="name" placeholder="Bill name" aria-label="Bill name" required>
-    <input name="amt" type="number" step="0.01" min="0.01" placeholder="Amount (£)" aria-label="Bill amount" required>
+    <input name="name" placeholder="Payment name (e.g. Rent)" aria-label="Payment name" required>
+    <input name="amt" type="number" step="0.01" min="0.01" placeholder="Amount (£)" aria-label="Payment amount" required>
     <input name="day" type="number" min="1" max="31" placeholder="Day due (1–31)" aria-label="Day due" required>
     <input name="start" type="date" aria-label="Start date (for weekly/yearly)" hidden>
     <button type="submit">Add payment</button>
     <button type="button" id="cancelBill" class="link" hidden>Cancel</button>
   </form>
 
-  <h2>Savings goals</h2>
+  <h2>Saving for</h2>
+  <p>Goals are things you want. Upcoming bills are costs you can see coming, like car insurance. Both are pots inside the app: they don’t move real money between your accounts.</p>
+  <div id="funds"></div>
   <div id="goals"></div>
-  <form id="newgoal">
-    <input name="name" placeholder="Goal name" aria-label="Goal name" required>
-    <input name="target" type="number" min="1" step="0.01" placeholder="Target (£)" aria-label="Target" required>
+  <form id="newsave">
+    <select name="kind" aria-label="What are you saving for">
+      <option value="goal">Something I want</option>
+      <option value="fund">A bill coming up (has a due date)</option>
+    </select>
+    <input name="name" placeholder="Name (e.g. Holiday or Car insurance)" aria-label="Name" required>
+    <input name="target" type="number" min="1" step="0.01" placeholder="Target (£)" aria-label="Target amount" required>
+    <input name="due" type="date" aria-label="Due date" hidden>
     <input name="saved" type="number" min="0" step="0.01" placeholder="Saved so far (£)" aria-label="Saved so far" required>
-    <button type="submit">Save goal</button>
+    <input name="monthly" type="number" min="0" step="0.01" placeholder="Add each month (£, optional)" aria-label="Amount added each month" hidden>
+    <input name="day" type="number" min="1" max="31" placeholder="Day it’s added (default 1)" aria-label="Day of month it is added" hidden>
+    <select name="cat" aria-label="Paid from category" hidden></select>
+    <label class="check" hidden><input type="checkbox" name="repeat"> Repeats every year</label>
+    <button type="submit">Save</button>
+    <button type="button" id="cancelFund" class="link" hidden>Cancel</button>
+  </form>
+</section>
+
+<section data-v="accounts">
+  <h2>UK ISA allowance</h2>
+  <div class="panel" id="isaPanel"></div>
+  <h2>Accounts</h2>
+  <div id="accts"></div>
+  <form id="newacct">
+    <fieldset class="form-group">
+      <legend>Core</legend>
+      <input name="name" placeholder="Account name" aria-label="Account name" required>
+      <input name="bal" type="number" step="0.01" placeholder="Current balance / value (£)" aria-label="Current balance or value" required>
+      <select name="atype" aria-label="Account type">
+        <option value="Current">Current</option>
+        <option value="Savings">Savings</option>
+        <option value="Investment">Investment</option>
+        <option value="Credit card">Credit card</option>
+      </select>
+      <input name="cost" type="number" step="0.01" placeholder="Total you’ve put in (£)" aria-label="Total you have put in, for investments. Leave blank to start from today’s value">
+    </fieldset>
+    <details id="moreAcct">
+      <summary>More: interest, bank details, ISA, net worth</summary>
+    <fieldset class="form-group">
+      <legend>Interest &amp; identity</legend>
+      <input name="bank" placeholder="Bank / provider" aria-label="Bank or provider">
+      <input name="last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Last 4 digits" aria-label="Last 4 digits">
+      <input name="apr" type="number" step="0.01" placeholder="APR / AER %" aria-label="APR or AER percentage">
+      <select name="freq" aria-label="Auto interest frequency">
+        <option value="none">No auto interest</option>
+        <option value="monthly">Auto monthly interest</option>
+      </select>
+      <input name="intDay" type="number" min="1" max="31" placeholder="Interest day (1–31, default 1)" aria-label="Interest day of month">
+    </fieldset>
+    <fieldset class="form-group">
+      <legend>Behaviour</legend>
+      <select name="status" aria-label="Account status">
+        <option value="active">Active</option>
+        <option value="closed">Closed</option>
+      </select>
+      <label class="check"><input type="checkbox" name="isa"> ISA</label>
+      <label class="check"><input type="checkbox" name="netWorth" checked> Include in net worth</label>
+    </fieldset>
+    </details>
+    <button class="main" type="submit" id="saveAcctBtn">Add account</button>
+    <button type="button" id="cancelAcctBtn" hidden>Cancel</button>
   </form>
 </section>
 
@@ -451,46 +523,6 @@ body.locked main{visibility:hidden}
     </div>
   </div>
 
-  <h2>UK ISA allowance</h2>
-  <div class="panel" id="isaPanel"></div>
-  <h2>Accounts</h2>
-  <div id="accts"></div>
-  <form id="newacct">
-    <fieldset class="form-group">
-      <legend>Core</legend>
-      <input name="name" placeholder="Account name" aria-label="Account name" required>
-      <input name="bal" type="number" step="0.01" placeholder="Current balance / value (£)" aria-label="Current balance or value" required>
-      <select name="atype" aria-label="Account type">
-        <option value="Current">Current</option>
-        <option value="Savings">Savings</option>
-        <option value="Investment">Investment</option>
-        <option value="Credit card">Credit card</option>
-      </select>
-      <input name="cost" type="number" step="0.01" placeholder="Total you’ve put in (£)" aria-label="Total you have put in, for investments. Leave blank to start from today’s value">
-    </fieldset>
-    <fieldset class="form-group">
-      <legend>Interest &amp; identity</legend>
-      <input name="bank" placeholder="Bank / provider" aria-label="Bank or provider">
-      <input name="last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Last 4 digits" aria-label="Last 4 digits">
-      <input name="apr" type="number" step="0.01" placeholder="APR / AER %" aria-label="APR or AER percentage">
-      <select name="freq" aria-label="Auto interest frequency">
-        <option value="none">No auto interest</option>
-        <option value="monthly">Auto monthly interest</option>
-      </select>
-      <input name="intDay" type="number" min="1" max="31" placeholder="Interest day (1–31, default 1)" aria-label="Interest day of month">
-    </fieldset>
-    <fieldset class="form-group">
-      <legend>Behaviour</legend>
-      <select name="status" aria-label="Account status">
-        <option value="active">Active</option>
-        <option value="closed">Closed</option>
-      </select>
-      <label class="check"><input type="checkbox" name="isa"> ISA</label>
-      <label class="check"><input type="checkbox" name="netWorth" checked> Include in net worth</label>
-    </fieldset>
-    <button class="main" type="submit" id="saveAcctBtn">Add account</button>
-    <button type="button" id="cancelAcctBtn" hidden>Cancel</button>
-  </form>
 
   <h2>App lock</h2>
   <div class="panel">
@@ -528,7 +560,7 @@ const KEY = "summit.v2";
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const PALETTE = ["#1b7fa6", "#e8534a", "#15805d", "#d97706", "#6d28d9", "#0891b2", "#be185d"];
 
-let state = { accts: [], cats: [], bills: [], goals: [], tx: [], snapshots: [], budgeting: true };
+let state = { accts: [], cats: [], bills: [], goals: [], funds: [], tx: [], snapshots: [], budgeting: true };
 const isBudgeting = () => state.budgeting !== false;
 let editingAcctId = null;
 
@@ -628,6 +660,101 @@ function postRegular() {
   persist();
 }
 
+function fundSaved(f) {
+  let sum = (f.deps || []).reduce((a, d) => a + Number(d.amt), 0);
+  if (f.cat) for (const t of state.tx) {
+    if (t.kind !== "tx" || (t.date || "") < f.since) continue;
+    for (const p of (t.splits?.length ? t.splits : [{ cat: t.cat, amt: t.amt }])) if (p.cat === f.cat) sum -= Number(p.amt);
+  }
+  return sum;
+}
+function fundStart(day) { return day < now.getDate() ? today(new Date(now.getFullYear(), now.getMonth() + 1, 1)).slice(0, 7) : ym; }
+function postFunds() {
+  const t0 = today();
+  for (const f of state.funds) {
+    while (f.repeat && f.due < t0) { const d = new Date(f.due + "T00:00:00"); d.setFullYear(d.getFullYear() + 1); f.due = today(d); }
+    if (!(Number(f.monthly) > 0) || !f.from) continue;
+    for (;;) {
+      const y = +f.from.slice(0, 4), m = +f.from.slice(5);
+      const date = today(new Date(y, m - 1, Math.min(f.day || 1, new Date(y, m, 0).getDate())));
+      if (date > t0 || (!f.repeat && date > f.due)) break;
+      if (!f.deps.some(d => d.id === `auto-${f.from}`)) f.deps.push({ id: `auto-${f.from}`, date, amt: Number(f.monthly), note: "Monthly" });
+      f.from = today(new Date(y, m, 1)).slice(0, 7);
+    }
+  }
+  persist();
+}
+function renderFunds() {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const cards = state.funds.map(f => {
+    const saved = fundSaved(f), target = Number(f.target) || 0, pct = target > 0 ? Math.max(0, Math.min(100, 100 * saved / target)) : 0;
+    const days = Math.round((new Date(f.due + "T00:00:00") - start) / 864e5), monthsLeft = Math.max(1, Math.ceil(days / 30.44));
+    const when = days < 0 ? `was due ${f.due}` : days === 0 ? "due today" : days < 45 ? `due in ${days} days` : `due in ${Math.round(days / 30.44)} months`;
+    const short = Math.max(0, target - saved), need = days < 0 ? short : short / monthsLeft, m = Number(f.monthly) || 0;
+    const line = short <= 0.004 ? "Fully funded." : m <= 0 ? `Add ${gbp(need)} a month to be ready.` : m + 0.005 >= need ? `Adding ${gbp(m)} a month: on track.` : `Adding ${gbp(m)} a month, but ${gbp(need)} is needed to be ready.`;
+    return `<div class="panel${saved < 0 ? " over" : ""}"><div class="top"><strong>${esc(f.name)}</strong><span><button class="link" data-add-fund="${esc(f.id)}">Add money</button><button class="link" data-edit-fund="${esc(f.id)}">Edit</button><button class="link" data-del-fund="${esc(f.id)}" aria-label="Delete fund">✕</button></span></div>
+    <div class="bar trail"><i style="width:${pct}%"></i></div>
+    <span class="meta">${gbp(saved)} of ${gbp(target)} · ${when}${f.repeat ? " · repeats yearly" : ""}</span><span class="meta">${line}${f.cat ? ` Paying ${esc(f.cat)} draws from this fund.` : ""}</span></div>`;
+  }).join("");
+  const total = state.funds.reduce((a, f) => a + (Number(f.monthly) || 0), 0);
+  $("#funds").innerHTML = cards ? cards + (total > 0 ? `<span class="meta">${gbp(total)} a month goes into your funds.</span>` : "") : "";
+  if (!state.funds.length && !state.goals.length) $("#funds").innerHTML = "<p>Nothing yet. Add a goal, or a bill you can see coming.</p>";
+  const sel = $("#newsave").elements.cat, was = sel.value;
+  sel.innerHTML = `<option value="">No linked category</option>` + state.cats.map(c => `<option>${esc(c.name)}</option>`).join("");
+  if ([...sel.options].some(o => o.value === was)) sel.value = was;
+}
+let editingFund = null;
+function syncSaveForm() {
+  const f = $("#newsave").elements, fund = f.kind.value === "fund";
+  for (const el of [f.due, f.monthly, f.day, f.cat]) el.hidden = !fund;
+  f.repeat.closest("label").hidden = !fund;
+  f.due.required = fund;
+  f.saved.required = !fund;
+  f.saved.placeholder = fund ? "Already saved (£, optional)" : "Saved so far (£)";
+}
+$("#newsave").addEventListener("change", syncSaveForm);
+function resetFundForm() {
+  editingFund = null;
+  $("#newsave").reset();
+  $("#newsave").elements.kind.disabled = false;
+  $("#newsave").elements.saved.hidden = false;
+  $("#newsave button[type=submit]").textContent = "Save";
+  $("#cancelFund").hidden = true;
+  syncSaveForm();
+}
+$("#cancelFund").onclick = resetFundForm;
+syncSaveForm();
+$("#newsave").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target.elements, name = f.name.value.trim(), target = Number(f.target.value);
+  if (f.kind.value === "goal") {
+    const saved = Number(f.saved.value), existing = state.goals.find(g => g.name.toLowerCase() === name.toLowerCase());
+    if (existing) { existing.target = target; existing.saved = saved; }
+    else state.goals.push({ id: uid("goal"), name, target, saved });
+    resetFundForm(); persist(); render(); confirmChange("Saved goal.", $("#newsave"));
+    return;
+  }
+  const monthly = Number(f.monthly.value) || 0, day = Math.min(31, Math.max(1, Number(f.day.value) || 1));
+  const vals = { name, target, due: f.due.value, monthly, day, cat: f.cat.value, repeat: f.repeat.checked };
+  const eb = state.funds.find(x => x.id === editingFund);
+  if (eb) { Object.assign(eb, vals); if (monthly > 0 && !eb.from) eb.from = fundStart(day); if (monthly <= 0) eb.from = ""; }
+  else {
+    const fund = { id: uid("fund"), ...vals, since: today(), deps: [], from: monthly > 0 ? fundStart(day) : "" };
+    const saved = Number(f.saved.value) || 0;
+    if (saved) fund.deps.push({ id: uid("dep"), date: today(), amt: saved, note: "Starting balance" });
+    state.funds.push(fund);
+  }
+  resetFundForm(); postFunds(); render(); confirmChange("Saved fund.", $("#newsave"));
+};
+$("#funds").onsubmit = e => {
+  e.preventDefault();
+  const f = state.funds.find(x => x.id === e.target.dataset.id);
+  if (!f) return;
+  offerUndo("Fund updated");
+  f.deps.push({ id: uid("dep"), date: today(), amt: Number(e.target.elements.v.value), note: "Added" });
+  persist(); render();
+};
+
 function renderReminders() {
   const items = [], start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   for (const b of state.bills) {
@@ -645,9 +772,13 @@ function renderReminders() {
     const when = days < 0 ? "was due" : days === 0 ? "is due today," : "is due";
     items.push(`<div class="top row" style="flex-wrap:wrap"><span>${esc(b.name)} (${gbp(b.amt)}) ${when} ${due.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>${!b.from && days <= 0 ? `<button data-paid="${esc(b.id)}">Mark paid</button>` : ""}</div>`);
   }
+  for (const f of state.funds) {
+    const days = Math.round((new Date(f.due + "T00:00:00") - start) / 864e5), short = Number(f.target) - fundSaved(f);
+    if (days >= 0 && days <= 30 && short > 0.004) items.push(`<p>${esc(f.name)} is due ${days === 0 ? "today" : `in ${days} days`} and ${gbp(short)} short. <a href="#plans">See fund</a></p>`);
+  }
   for (const a of state.accts) {
     if (isInvestment(a) && a.status !== "closed" && a.valued && (start - new Date(a.valued + "T00:00")) / 864e5 >= 30)
-      items.push(`<p>${esc(a.name)}: value not updated for a month. <a href="#settings">Update it</a></p>`);
+      items.push(`<p>${esc(a.name)}: value not updated for a month. <a href="#accounts">Update it</a></p>`);
   }
   if (state.tx.length || state.accts.length) {
     if (!localStorage.getItem("summit.backup")) localStorage.setItem("summit.backup", today());
@@ -724,7 +855,7 @@ function renderCatTrend(cm, month = ym) {
   }).join("") + (rows.length ? `<span class="meta">Blue: this month. Pale: the month before.</span>` : "<p>Log spending to compare months.</p>");
 }
 
-function renderForecast(spent, budget, budgeting) {
+function renderForecast(spent, budget, budgeting, canCompare) {
   const d = now.getDate(), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), el = $("#forecast");
   const reg = state.tx.filter(t => t.kind === "tx" && t.id.startsWith("reg-") && (t.date || "").startsWith(ym)).reduce((a, t) => a + Number(t.amt), 0);
   if (d < 3 || d >= dim || spent - reg <= 0) { el.textContent = ""; return; }
@@ -739,7 +870,7 @@ function renderForecast(spent, budget, budgeting) {
     }
   }
   const est = spent + Math.max(0, spent - reg) / d * (dim - d) + upcoming;
-  const vs = budgeting && budget > 0 ? (est <= budget ? `, ${gbp(budget - est)} under budget` : `, ${gbp(est - budget)} over budget`) : "";
+  const vs = budgeting && canCompare && budget > 0 ? (est <= budget ? `, ${gbp(budget - est)} under budget` : `, ${gbp(est - budget)} over budget`) : "";
   el.textContent = `At this pace you’ll spend about ${gbp(est)} by month end${vs}.`;
 }
 
@@ -858,11 +989,14 @@ function computeSummary(month = ym) {
   const curMonth = byMonth.get(month) || { in: 0, out: 0 };
   const budgetTotal = cats.reduce((s, c) => s + (c.hasLimit ? c.eff : 0), 0);
   const spentTotal = curMonth.out;
+  let budgetedSpent = 0;
+  for (const c of cats) if (c.hasLimit) budgetedSpent += spentByCat[c.name] || 0;
+  const unbudgeted = Math.max(0, spentTotal - budgetedSpent);
   const inTotal = curMonth.in;
 
   return {
     monthTx, cats, spentByCat, budgetTotal, spentTotal, inTotal,
-    worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth, catMonth
+    worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth, catMonth, budgetedSpent, unbudgeted
   };
 }
 
@@ -896,28 +1030,59 @@ function computeIsaUsed() {
   }
   return { ty, used };
 }
+function balanceAt(a, key) {
+  let bal = Number(a.base || 0);
+  for (const t of state.tx) {
+    if ((t.date || ym).slice(0, 7) > key) continue;
+    const v = Number(t.amt) || 0;
+    if (t.acct === a.id) bal += t.kind === "in" || t.kind === "interest" ? v : t.kind === "tx" || t.kind === "move" ? -v : 0;
+    if (t.kind === "move" && t.to === a.id) bal += v;
+  }
+  return bal;
+}
+function nwSeries(n = 12) {
+  const first = state.tx.reduce((m, t) => (t.date || ym).slice(0, 7) < m ? (t.date || ym).slice(0, 7) : m, ym);
+  const start = today(new Date(+first.slice(0, 4), +first.slice(5) - 2, 1)).slice(0, 7);
+  const accts = state.accts.filter(includesNetWorth);
+  return monthKeys(n).filter(k => k.key >= start).map(k => ({ ...k, v: accts.reduce((sum, a) => sum + balanceAt(a, k.key), 0) }));
+}
 function renderNwChart() {
-  const snaps = Array.isArray(state.snapshots) ? state.snapshots.slice(-8) : [];
-  if (snaps.length < 2) {
-    $("#nwRange").textContent = snaps.length ? snaps[0].ym : "";
-    $("#nwChart").innerHTML = `<p>Your chart appears once you’ve used the app in two different months.</p>`;
+  const pts = nwSeries();
+  if (pts.length < 2) {
+    $("#nwRange").textContent = "";
+    $("#nwChart").innerHTML = `<p>Your chart appears once you’ve logged entries in two different months.</p>`;
     return;
   }
-  const vals = snaps.map(s => Number(s.worth) || 0);
-  const minV = Math.min(...vals), maxV = Math.max(...vals);
-  const span = Math.max(1, maxV - minV);
-  const w = 480, h = 115, padX = 16, padY = 16;
-  const pts = snaps.map((s, i) => {
-    const x = padX + (i / (snaps.length - 1)) * (w - padX * 2);
-    const y = padY + (1 - ((Number(s.worth) || 0) - minV) / span) * (h - padY * 2 - 14);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  }).join(" ");
-  const labels = snaps.map((s, i) => {
-    const x = padX + (i / (snaps.length - 1)) * (w - padX * 2);
-    return `<text x="${x.toFixed(1)}" y="${h - 2}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">${esc(s.ym.slice(5))}</text>`;
-  }).join("");
-  $("#nwRange").textContent = `${snaps[0].ym}–${snaps[snaps.length - 1].ym}`;
-  $("#nwChart").innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Net worth over time"><polyline points="${pts}" fill="none" stroke="var(--go)" stroke-width="2.5"/><polyline points="${pts}" fill="none" stroke="var(--ink)" stroke-opacity=".2" stroke-width="1" stroke-dasharray="4 4"/>${labels}</svg>`;
+  const vals = pts.map(p => p.v), lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo);
+  const w = 340, h = 150, px = 10, top = 22, base = h - 16;
+  const X = i => px + i * (w - 2 * px) / (pts.length - 1);
+  const Y = v => top + (1 - (v - lo) / span) * (base - top - 10);
+  const line = pts.map((p, i) => `${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+  const lab = n => n >= 1e6 ? `£${n / 1e6}m` : n >= 1000 ? `£${n / 1000}k` : `£${n}`;
+  const flags = [];
+  for (const m of [1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000]) {
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i - 1].v < m && pts[i].v >= m) { flags.push({ m, x: X(i - 1) + (X(i) - X(i - 1)) * (m - pts[i - 1].v) / (pts[i].v - pts[i - 1].v), y: Y(m) }); break; }
+    }
+  }
+  const flagSvg = flags.slice(-3).map(f => `<g><path d="M${f.x.toFixed(1)} ${f.y.toFixed(1)}v-16" stroke="var(--ink)" stroke-width="1.5"/><path d="M${f.x.toFixed(1)} ${(f.y - 16).toFixed(1)}h14v8h-14z" fill="var(--accent)"/><text x="${(f.x + 17).toFixed(1)}" y="${(f.y - 9).toFixed(1)}" font-size="9" fill="currentColor">${lab(f.m)}</text></g>`).join("");
+  const first = pts[0], last = pts[pts.length - 1], d = last.v - first.v, lx = X(pts.length - 1), ly = Y(last.v);
+  $("#nwRange").textContent = `${first.label}–${last.label}`;
+  $("#nwChart").innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Net worth over time, drawn as a mountain ridge" style="background:linear-gradient(180deg,var(--sky-top),color-mix(in srgb,var(--sky-top) 45%,#fff));border-radius:.8rem"><polygon points="${px},${base} ${line} ${w - px},${base}" fill="var(--peak-near)"/><polyline points="${line}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${flagSvg}<use href="#c" transform="translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(.8)"/><text x="${px}" y="${h - 3}" font-size="10" fill="currentColor" opacity=".75">${esc(first.label)}</text><text x="${w - px}" y="${h - 3}" font-size="10" text-anchor="end" fill="currentColor" opacity=".75">${esc(last.label)}</text></svg><span class="meta">${gbp(last.v)} now · ${d >= 0 ? "up" : "down"} ${gbp(Math.abs(d))} since ${esc(first.label)}. Uses your opening balances and logged entries.</span>`;
+}
+function renderPayFlow(cm, byMonth, month) {
+  const inc = byMonth.get(month)?.in || 0, items = [];
+  for (const k of Object.keys(cm)) if (k.slice(0, 7) === month) items.push({ name: k.slice(8) || "No category", v: cm[k] });
+  items.sort((a, b) => b.v - a.v);
+  const spent = items.reduce((a, x) => a + x.v, 0);
+  if (!inc) { $("#payFlow").innerHTML = "<p>Log money in (like your pay) for this month to see where it went.</p>"; return; }
+  const top = items.slice(0, 6), rest = items.slice(6).reduce((a, x) => a + x.v, 0);
+  const segs = top.map((x, i) => ({ name: x.name, v: x.v, c: PALETTE[i % PALETTE.length] }));
+  if (rest > 0) segs.push({ name: "Other", v: rest, c: "var(--mute)" });
+  const kept = inc - spent;
+  if (kept > 0) segs.push({ name: "Saved (not spent)", v: kept, c: "var(--ok)" });
+  const whole = Math.max(inc, spent);
+  $("#payFlow").innerHTML = `<div class="top"><strong>${gbp(inc)} came in</strong><span>${gbp(spent)} spent</span></div><div class="paybar" role="img" aria-label="How this month’s income was spent">${segs.map(x => `<i style="width:${100 * x.v / whole}%;background:${x.c}" title="${esc(x.name)}"></i>`).join("")}</div><div class="legend">${segs.map(x => `<span><i style="background:${x.c}"></i>${esc(x.name)} ${gbp(x.v)} (${Math.round(100 * x.v / whole)}%)</span>`).join("")}</div>${kept < 0 ? `<span class="meta over">You spent ${gbp(-kept)} more than came in this month.</span>` : ""}`;
 }
 function renderIsaPanel() {
   const { ty, used } = computeIsaUsed();
@@ -1032,25 +1197,27 @@ $("#spend").onchange = fields;
 function render() {
   const {
     monthTx, cats, spentByCat, budgetTotal, spentTotal, inTotal,
-    worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth, catMonth
+    worth, cashWorth, invValue, invCost, acctBalances, activeAccts, byMonth, catMonth, budgetedSpent, unbudgeted
   } = computeSummary();
   const bv = viewMonth === ym ? { cats, spentByCat, spentTotal, budgetTotal } : computeSummary(viewMonth);
 
   const budgeting = isBudgeting();
   $("#month").textContent = now.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  if (budgeting) {
-    $("#left").textContent = gbp(budgetTotal - spentTotal);
-    $("#left").className = spentTotal > budgetTotal ? "over" : "";
-    $("#sum").textContent = `left to spend. ${gbp(spentTotal)} spent of ${gbp(budgetTotal)}.`;
+  const hasBudget = budgeting && budgetTotal > 0;
+  if (hasBudget) {
+    const outside = unbudgeted;
+    $("#left").textContent = gbp(budgetTotal - budgetedSpent);
+    $("#left").className = budgetedSpent > budgetTotal ? "over" : "";
+    $("#sum").textContent = `left to spend. ${gbp(budgetedSpent)} spent of ${gbp(budgetTotal)}.${outside > 0.004 ? ` A further ${gbp(outside)} is outside your monthly budgets.` : ""}`;
     const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const elapsedPct = Math.round((now.getDate() / daysInMonth) * 100);
-    const usedPct = budgetTotal > 0 ? Math.round((spentTotal / budgetTotal) * 100) : 0;
+    const usedPct = Math.round((budgetedSpent / budgetTotal) * 100);
     $("#pace").textContent = `Month pace: ${elapsedPct}% elapsed · ${usedPct}% of budget used`;
   } else {
     $("#left").textContent = gbp(spentTotal);
     $("#left").className = "";
     $("#sum").textContent = `spent this month. ${gbp(inTotal)} in · net ${inTotal - spentTotal >= 0 ? "+" : ""}${gbp(inTotal - spentTotal)}.`;
-    $("#pace").textContent = "Tracking only · budget targets off";
+    $("#pace").textContent = budgeting ? "No monthly budgets yet. Give a category a limit (Budget tab) to see what’s left." : "Tracking only · budget targets off";
   }
   const modeBtn = $("#budgetModeBtn");
   if (modeBtn) modeBtn.textContent = budgeting ? "Budgeting: On" : "Tracking only";
@@ -1108,8 +1275,8 @@ function render() {
   $("#bills").innerHTML = bills.map(b => {
     const fr = billFreq(b);
     const sched = fr === "monthly" ? `Day ${esc(b.day)}` : `${freqLabel[fr] || fr} · ${esc((b.nextDate || b.from || "").slice(0, 10))}`;
-    return `<div class="top row"><span>${esc(b.name)}<br><small>${sched} · ${b.from ? "adds itself" : "reminder only"}</small></span><span>${gbp(b.amt)} ${b.from ? "" : `<button class="link" data-pay="${esc(b.id)}">Log</button>`}<button class="link" data-edit-bill="${esc(b.id)}">Edit</button> <button class="link" data-del-bill="${esc(b.id)}" aria-label="Delete bill">✕</button></span></div>`;
-  }).join("") || "<p>No bills yet.</p>";
+    return `<div class="top row"><span>${esc(b.name)}<br><small>${sched} · ${b.from ? "adds itself" : "reminder only"}</small></span><span>${gbp(b.amt)} ${b.from ? "" : `<button class="link" data-pay="${esc(b.id)}">Log</button>`}<button class="link" data-edit-bill="${esc(b.id)}">Edit</button> <button class="link" data-del-bill="${esc(b.id)}" aria-label="Delete payment">✕</button></span></div>`;
+  }).join("") || "<p>No regular payments yet.</p>";
 
   $("#goals").innerHTML = state.goals.map(g => {
     const p = g.target > 0 ? Math.min(1, Math.max(0, g.saved / g.target)) : 0;
@@ -1117,7 +1284,7 @@ function render() {
     return `<div class="panel"><div class="top"><strong>${esc(g.name)}</strong><span><button class="link" data-add-goal="${esc(g.id)}">Add money</button><button class="link" data-del-goal="${esc(g.id)}" aria-label="Delete goal">✕</button></span></div>
     <svg class="climb" viewBox="0 0 340 120" role="img" aria-label="${Math.floor(p * 100)}% of the way up"><path fill="var(--peak-far)" d="M0 100L80 60l60 30 90-50 110 55v25H0z"/><path fill="#fff" d="M0 120L30 108 280 32l60 58v30z"/><path d="M30 108L280 32" stroke="var(--go)" stroke-width="2" stroke-dasharray="5 5"/><path d="M30 108L${x} ${y}" stroke="var(--accent)" stroke-width="3"/><path d="M280 32V6" stroke="var(--ink)" stroke-width="2"/><path fill="${p >= 1 ? "var(--accent)" : "#fff"}" d="M281 6h20v13h-20z"/><use href="#c" transform="translate(${x} ${y})"/></svg>
     <span class="meta">${gbp(g.saved)} of ${gbp(g.target)} · ${Math.floor(p * 100)}%${p < 1 ? ` · ${gbp(g.target - g.saved)} to go` : " · reached"}</span></div>`;
-  }).join("") || "<p>No goals yet. Add one to start a climb.</p>";
+  }).join("") || "";
 
   const qv = $("#q").value.trim().toLowerCase(), qt = $("#qtype").value;
   const matched = state.tx.filter(t => (!qt || t.kind === qt) && (!qv || [t.note, t.cat, t.splits?.map(p => p.cat).join(" "), (t.tags || []).map(x => "#" + x).join(" "), t.to, acctById(t.acct)?.name, acctById(t.to)?.name, t.date, t.amt].join(" ").toLowerCase().includes(qv)));
@@ -1128,7 +1295,7 @@ function render() {
   $("#list").innerHTML = [...matched].sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.createdAt - a.createdAt).slice(0, qv || qt ? 100 : 30).map(t => {
     const a1 = acctById(t.acct)?.name || "";
     const a2 = acctById(t.to)?.name || "";
-    const title = t.note || { tx: t.cat, in: "Money in", interest: "Interest", move: "Account move", shift: "Budget move" }[t.kind];
+    const title = t.note || { tx: t.cat, in: "Money in", interest: "Interest", move: "Transfer", shift: "Budget move" }[t.kind];
     const detail = t.kind === "move" ? `${a1} → ${a2}` : t.kind === "shift" ? `${t.cat} → ${t.to}` : [t.splits?.length ? t.splits.map(p => `${p.cat || "No category"} ${gbp(p.amt)}`).join(" + ") : t.cat, a1].filter(Boolean).join(", ");
     const sign = (t.kind === "in" || t.kind === "interest") ? "+" : t.kind === "tx" ? "−" : "";
     return `<div class="top row"><span>${esc(title)}<br><small>${esc([t.date, detail].filter(Boolean).join(" · "))}${t.tags?.length ? ` <span class="tag">${esc(t.tags.map(x => "#" + x).join(" "))}</span>` : ""}</small></span><span>${t.amt < 0 ? "−" + gbp(-t.amt) : sign + gbp(t.amt)} ${t.kind === "interest" ? `<button class="link" data-edit-int="${esc(t.id)}">Edit</button>` : `<button class="link" data-edit-tx="${esc(t.id)}">Edit</button>`}<button class="link" data-del-tx="${esc(t.id)}" aria-label="Delete entry">✕</button></span></div>`;
@@ -1154,13 +1321,15 @@ function render() {
 
   renderCalendar();
   renderTags();
+  renderFunds();
+  renderPayFlow(catMonth, byMonth, viewMonth);
   renderLockPanel();
   const monthName = new Date(+viewMonth.slice(0, 4), +viewMonth.slice(5) - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   $("#bmLabel").textContent = viewMonth === ym ? `This month (${monthName})` : monthName;
   $("#bmNext").disabled = viewMonth >= ym;
   $("#trendH").textContent = viewMonth === ym ? "This month vs last" : `${monthName} vs the month before`;
   renderCatTrend(catMonth, viewMonth);
-  renderForecast(spentTotal, budgetTotal, budgeting);
+  renderForecast(spentTotal, budgetTotal, budgeting, budgeting && budgetTotal > 0 && unbudgeted < 0.005);
   syncThemeMeta();
   renderReminders();
   recordSnapshot(worth, invValue, invCost);
@@ -1170,13 +1339,14 @@ function resetAcctForm() {
   editingAcctId = null;
   $("#newacct").reset();
   $("#newacct").elements.netWorth.checked = true;
+  $("#moreAcct").open = false;
   $("#saveAcctBtn").textContent = "Add account";
   $("#cancelAcctBtn").hidden = true;
 }
 
 function show() {
   const h = location.hash.slice(1);
-  const v = ["home", "budget", "plans", "settings"].includes(h) ? h : "home";
+  const v = ["home", "budget", "plans", "accounts", "settings"].includes(h) ? h : "home";
   document.querySelectorAll("section").forEach(s => s.hidden = s.dataset.v !== v);
   document.querySelectorAll("nav a").forEach(a => a.style.fontWeight = a.hash === "#" + v ? "800" : "400");
 }
@@ -1274,6 +1444,10 @@ $("#exportCsvBtn").onclick = () => {
     ].map(escCsv).join(","));
   }
 
+  for (const f of state.funds) {
+    lines.push(["funds", "fund", f.id, f.due, f.repeat ? "yearly" : "once", f.name, f.target ?? 0, fundSaved(f).toFixed(2), "", "", `monthly=${f.monthly || 0}`].map(escCsv).join(","));
+  }
+
   lines.push("");
   lines.push("SECTION,METRIC,VALUE,EXTRA");
   for (const [metric, val, extra] of [
@@ -1309,6 +1483,7 @@ $("#importFile").onchange = async e => {
       cats: Array.isArray(parsed.cats) ? parsed.cats : [],
       bills: Array.isArray(parsed.bills) ? parsed.bills : [],
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+      funds: Array.isArray(parsed.funds) ? parsed.funds : [],
       tx: Array.isArray(parsed.tx) ? parsed.tx : [],
       snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : [],
       budgeting: parsed.budgeting !== false
@@ -1329,7 +1504,7 @@ $("#clearBtn").onclick = e => {
   if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Confirm delete?"; return; }
   delete b.dataset.sure; b.textContent = "Clear data";
   offerUndo("Data cleared");
-  state = { accts: [], cats: [], bills: [], goals: [], tx: [], snapshots: [], budgeting: isBudgeting() };
+  state = { accts: [], cats: [], bills: [], goals: [], funds: [], tx: [], snapshots: [], budgeting: isBudgeting() };
   resetAcctForm();
   persist();
   render();
@@ -1441,7 +1616,10 @@ function syncSplit() {
   if (!tx) { $("#splitRows").innerHTML = ""; splitHint(); }
 }
 $("#spend").addEventListener("input", splitHint);
-$("#spend").addEventListener("change", () => { syncSplit(); splitHint(); });
+$("#spend").addEventListener("change", () => {
+  syncSplit(); splitHint();
+  if ($("#spend").elements.type.value === "shift") $("#moreAdd").open = true;
+});
 
 function resetCatForm() {
   editingCat = null; mergeOk = "";
@@ -1457,6 +1635,7 @@ function renameCat(from, to) {
     for (const p of t.splits || []) if (p.cat === from) p.cat = to;
   }
   for (const b of state.bills) if (b.cat === from) b.cat = to;
+  for (const f of state.funds || []) if (f.cat === from) f.cat = to;
 }
 $("#cancelCat").onclick = resetCatForm;
 $("#newcat").onsubmit = e => {
@@ -1506,6 +1685,7 @@ $("#cats").onsubmit = e => {
     state.tx = state.tx.filter(t => !(t.kind === "shift" && (t.cat === c.name || t.to === c.name)));
     for (const t of state.tx) { if (t.cat === c.name) t.cat = ""; for (const p of t.splits || []) if (p.cat === c.name) p.cat = ""; }
     for (const b of state.bills) if (b.cat === c.name) b.cat = "";
+    for (const f of state.funds || []) if (f.cat === c.name) f.cat = "";
   }
   state.cats = state.cats.filter(x => x.id !== c.id);
   persist(); render();
@@ -1562,15 +1742,6 @@ $("#newbill").onsubmit = e => {
   e.target.reset();
   $("#newbill").onchange();
   postRegular(); render(); confirmChange("Added payment.", $("#newbill"));
-};
-$("#newgoal").onsubmit = e => {
-  e.preventDefault();
-  const f = e.target.elements, name = f.name.value.trim(), target = Number(f.target.value), saved = Number(f.saved.value);
-  const existing = state.goals.find(g => g.name.toLowerCase() === name.toLowerCase());
-  if (existing) { existing.target = target; existing.saved = saved; }
-  else state.goals.push({ id: uid("goal"), name, target, saved });
-  e.target.reset();
-  persist(); render(); confirmChange("Saved goal.", $("#newgoal"));
 };
 
 let undoState = null, undoTimer, statusTimer;
@@ -1659,7 +1830,24 @@ $("#qclear").onclick = () => { $("#q").value = ""; $("#qtype").value = ""; rende
 document.onclick = e => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.hist) {
+  if (b.dataset.addFund) {
+    const panel = b.closest(".panel");
+    if (!panel.querySelector("form")) panel.insertAdjacentHTML("beforeend", `<form data-id="${esc(b.dataset.addFund)}"><input name="v" type="number" step="0.01" placeholder="Amount (£), minus to take out" aria-label="Amount to add to fund" required><button type="submit">Save</button></form>`);
+    panel.querySelector("input").focus();
+  } else if (b.dataset.editFund) {
+    const fd = state.funds.find(x => x.id === b.dataset.editFund), f = $("#newsave").elements;
+    editingFund = fd.id;
+    f.kind.value = "fund"; f.kind.disabled = true; syncSaveForm();
+    f.name.value = fd.name; f.target.value = fd.target; f.due.value = fd.due; f.monthly.value = fd.monthly || ""; f.day.value = fd.day || ""; f.cat.value = fd.cat || ""; f.repeat.checked = !!fd.repeat;
+    f.saved.hidden = true;
+    $("#newsave button[type=submit]").textContent = "Save changes";
+    $("#cancelFund").hidden = false;
+    $("#newsave").scrollIntoView({ behavior: "smooth" }); f.name.focus();
+  } else if (b.dataset.delFund) {
+    offerUndo("Deleted");
+    state.funds = state.funds.filter(x => x.id !== b.dataset.delFund);
+    persist(); render();
+  } else if (b.dataset.hist) {
     histOpen.has(b.dataset.hist) ? histOpen.delete(b.dataset.hist) : histOpen.add(b.dataset.hist);
     render();
   } else if (b.dataset.tag) {
@@ -1709,6 +1897,7 @@ document.onclick = e => {
     $("#cancelTx").hidden = false;
     $("#splitRows").innerHTML = "";
     if (t.splits?.length) { f.cat.value = t.splits[0].cat; t.splits.slice(1).forEach(p => addSplitRow(p.cat, p.amt)); }
+    $("#moreAdd").open = true;
     $("#spend").scrollIntoView({ behavior: "smooth" });
   } else if (b.id === "cancelTx") {
     stopEdit();
@@ -1744,6 +1933,7 @@ document.onclick = e => {
     f.status.value = a.status || "active";
     f.isa.checked = !!a.isa;
     f.netWorth.checked = includesNetWorth(a);
+    $("#moreAcct").open = true;
     $("#saveAcctBtn").textContent = "Update account";
     $("#cancelAcctBtn").hidden = false;
     $("#newacct").scrollIntoView({ behavior: "smooth" });
@@ -1792,7 +1982,7 @@ document.onclick = e => {
     const bill = state.bills.find(x => x.id === b.dataset.pay);
     if (!bill) return;
     const f = $("#spend").elements;
-    f.type.value = "tx"; f.amt.value = bill.amt; f.note.value = bill.name;
+    f.type.value = "tx"; f.amt.value = bill.amt; f.note.value = bill.name; $("#moreAdd").open = true;
     fields(); location.hash = "home";
   }
 };
@@ -1872,7 +2062,10 @@ document.addEventListener("visibilitychange", () => {
   const startBals = computeSummary().acctBalances;
   for (const a of state.accts) if (isInvestment(a) && a.cost == null) a.cost = startBals.get(a.id);
   for (const a of state.accts) a.valued ||= today();
+  for (const c of state.cats) if (c.period === "yearly") { c.limit = null; delete c.period; }
+  state.funds ||= [];
   postRegular();
+  postFunds();
   const posted = postAutomaticInterest();
   show();
   render();
