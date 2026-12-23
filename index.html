@@ -260,7 +260,11 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:.4rem 0}.cal small{text-align:center;color:var(--mute)}
 .day{aspect-ratio:1;min-height:2rem;padding:0;border:1px solid var(--line);border-radius:.4rem;color:var(--ink);font-size:.8rem}.day.sel{outline:2px solid var(--ink)}
 .bar{height:.55rem;border-radius:1rem;margin:.15rem 0}.filters{display:flex;gap:.4rem;flex-wrap:wrap}.filters input{flex:1;min-width:11rem}
-</style></head><body><main>
+#lock{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:var(--bg);background-image:var(--bg-pattern);padding:1rem}
+#lock[hidden]{display:none}#lock form{width:min(20rem,100%);flex-direction:column;text-align:center;align-items:stretch}
+body.locked main{visibility:hidden}
+.tag{color:var(--go)}
+</style></head><body><div id="lock" hidden><form id="lockForm"><strong style="font-size:1.4rem">Summit is locked</strong><input id="lockPin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="PIN" required><button class="main" type="submit">Unlock</button><span id="lockMsg" class="meta" role="alert"></span><button type="button" class="link" id="lockForgot">Forgot PIN?</button></form></div><main>
 <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
   <defs>
     <g id="c">
@@ -340,6 +344,7 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
     <select name="cat2" aria-label="To category" hidden></select>
     <input name="date" type="date" aria-label="Date">
     <input name="note" placeholder="Note (optional)" aria-label="Note">
+    <input name="tags" placeholder="Tags (optional), e.g. holiday, gift" aria-label="Tags" autocomplete="off">
     <button class="main" type="submit">Add</button>
   </form>
   <button type="button" id="cancelTx" class="link" hidden>Cancel edit</button>
@@ -385,6 +390,8 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
 
   <h2>Spending calendar</h2>
   <div class="panel" id="cal"></div>
+
+  <div id="tagsWrap"></div>
 
   <h2>Categories</h2>
   <div id="cats"></div>
@@ -484,6 +491,18 @@ h1,h2{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:80
     <button class="main" type="submit" id="saveAcctBtn">Add account</button>
     <button type="button" id="cancelAcctBtn" hidden>Cancel</button>
   </form>
+
+  <h2>App lock</h2>
+  <div class="panel">
+    <span id="lockState" class="meta"></span>
+    <form id="lockSetup">
+      <input name="cur" type="password" inputmode="numeric" placeholder="Current PIN" aria-label="Current PIN" autocomplete="off" hidden>
+      <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" placeholder="New PIN (4–8 digits)" aria-label="New PIN" autocomplete="off">
+      <button type="submit">Set PIN</button>
+      <button type="button" id="lockOff" hidden>Turn off lock</button>
+    </form>
+    <span class="meta">Keeps casual snoopers out and locks after a minute away. It doesn’t encrypt your data, so keep your phone’s own passcode on too.</span>
+  </div>
 
   <h2>Backup &amp; reset</h2>
   <div class="panel toolbar">
@@ -654,6 +673,7 @@ function trackCost(t) {
 }
 
 let editingTx = null;
+const histOpen = new Set();
 function reverseCost(t) {
   for (const [id, d] of Object.entries(t.dCost || {})) {
     const a = acctById(id);
@@ -721,6 +741,46 @@ function renderForecast(spent, budget, budgeting) {
   const est = spent + Math.max(0, spent - reg) / d * (dim - d) + upcoming;
   const vs = budgeting && budget > 0 ? (est <= budget ? `, ${gbp(budget - est)} under budget` : `, ${gbp(est - budget)} over budget`) : "";
   el.textContent = `At this pace you’ll spend about ${gbp(est)} by month end${vs}.`;
+}
+
+function acctHistory(a, n = 12) {
+  const mk = t => (t.date || ym).slice(0, 7);
+  const first = state.tx.filter(t => t.acct === a.id || t.to === a.id).reduce((m, t) => mk(t) < m ? mk(t) : m, ym);
+  const start = today(new Date(+first.slice(0, 4), +first.slice(5) - 2, 1)).slice(0, 7);
+  return monthKeys(n).filter(k => k.key >= start).map(k => {
+    let bal = Number(a.base || 0);
+    for (const t of state.tx) {
+      if (mk(t) > k.key) continue;
+      const v = Number(t.amt) || 0;
+      if (t.acct === a.id) bal += t.kind === "in" || t.kind === "interest" ? v : t.kind === "tx" || t.kind === "move" ? -v : 0;
+      if (t.kind === "move" && t.to === a.id) bal += v;
+    }
+    return { ...k, bal };
+  });
+}
+function acctHistoryChart(a) {
+  const pts = acctHistory(a);
+  if (pts.length < 2) return `<span class="meta">History builds up as you log entries on this account.</span>`;
+  const vals = pts.map(p => p.bal), lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo);
+  const w = 320, h = 96, px = 10, py = 10;
+  const xy = pts.map((p, i) => [px + i * (w - 2 * px) / (pts.length - 1), py + (1 - (p.bal - lo) / span) * (h - 2 * py - 14)]);
+  const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const first = pts[0], last = pts[pts.length - 1], d = last.bal - first.bal, [lx, ly] = xy[xy.length - 1];
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto" role="img" aria-label="Balance history"><polygon points="${px},${h - 14} ${line} ${w - px},${h - 14}" fill="var(--go)" opacity=".12"/><polyline points="${line}" fill="none" stroke="var(--go)" stroke-width="2.5"/><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4" fill="var(--accent)"/><text x="${px}" y="${h - 2}" font-size="10" fill="currentColor" opacity=".7">${esc(first.label)}</text><text x="${w - px}" y="${h - 2}" font-size="10" text-anchor="end" fill="currentColor" opacity=".7">${esc(last.label)}</text></svg>
+  <span class="meta">${d >= 0 ? "Up" : "Down"} ${gbp(Math.abs(d))} since ${esc(first.label)} · high ${gbp(hi)} · low ${gbp(lo)}</span>`;
+}
+
+const parseTags = v => [...new Set(v.split(/[,\s]+/).map(x => x.replace(/^#+/, "").toLowerCase()).filter(Boolean))];
+function renderTags() {
+  const tags = {};
+  for (const t of state.tx) for (const g of t.tags || []) {
+    const o = tags[g] ||= { out: 0, inn: 0, n: 0 };
+    o.n++;
+    if (t.kind === "tx") o.out += Number(t.amt) || 0;
+    if (t.kind === "in") o.inn += Number(t.amt) || 0;
+  }
+  const rows = Object.entries(tags).sort((a, b) => b[1].out - a[1].out || b[1].n - a[1].n);
+  $("#tagsWrap").innerHTML = rows.length ? `<h2>Tags</h2><div class="panel">${rows.map(([g, o]) => `<div class="top row"><span class="tag">#${esc(g)}</span><span>${gbp(o.out)}${o.inn ? ` <span class="meta" style="display:inline">+${gbp(o.inn)} in</span>` : ""} <span class="meta" style="display:inline">${o.n} ${o.n === 1 ? "entry" : "entries"}</span> <button class="link" data-tag="${esc(g)}">Show</button></span></div>`).join("")}<span class="meta">All time. Tap Show to see the entries.</span></div>` : "";
 }
 
 function computeSummary(month = ym) {
@@ -1060,7 +1120,7 @@ function render() {
   }).join("") || "<p>No goals yet. Add one to start a climb.</p>";
 
   const qv = $("#q").value.trim().toLowerCase(), qt = $("#qtype").value;
-  const matched = state.tx.filter(t => (!qt || t.kind === qt) && (!qv || [t.note, t.cat, t.splits?.map(p => p.cat).join(" "), t.to, acctById(t.acct)?.name, acctById(t.to)?.name, t.date, t.amt].join(" ").toLowerCase().includes(qv)));
+  const matched = state.tx.filter(t => (!qt || t.kind === qt) && (!qv || [t.note, t.cat, t.splits?.map(p => p.cat).join(" "), (t.tags || []).map(x => "#" + x).join(" "), t.to, acctById(t.acct)?.name, acctById(t.to)?.name, t.date, t.amt].join(" ").toLowerCase().includes(qv)));
   const mOut = matched.filter(t => t.kind === "tx").reduce((a, t) => a + Number(t.amt), 0), mIn = matched.filter(t => t.kind === "in").reduce((a, t) => a + Number(t.amt), 0);
   const filtering = Boolean(qv || qt);
   $("#qsum span").textContent = filtering ? `${matched.length} found · ${gbp(mOut)} out · ${gbp(mIn)} in` : "";
@@ -1071,7 +1131,7 @@ function render() {
     const title = t.note || { tx: t.cat, in: "Money in", interest: "Interest", move: "Account move", shift: "Budget move" }[t.kind];
     const detail = t.kind === "move" ? `${a1} → ${a2}` : t.kind === "shift" ? `${t.cat} → ${t.to}` : [t.splits?.length ? t.splits.map(p => `${p.cat || "No category"} ${gbp(p.amt)}`).join(" + ") : t.cat, a1].filter(Boolean).join(", ");
     const sign = (t.kind === "in" || t.kind === "interest") ? "+" : t.kind === "tx" ? "−" : "";
-    return `<div class="top row"><span>${esc(title)}<br><small>${esc([t.date, detail].filter(Boolean).join(" · "))}</small></span><span>${t.amt < 0 ? "−" + gbp(-t.amt) : sign + gbp(t.amt)} ${t.kind === "interest" ? "" : `<button class="link" data-edit-tx="${esc(t.id)}">Edit</button>`}<button class="link" data-del-tx="${esc(t.id)}" aria-label="Delete entry">✕</button></span></div>`;
+    return `<div class="top row"><span>${esc(title)}<br><small>${esc([t.date, detail].filter(Boolean).join(" · "))}${t.tags?.length ? ` <span class="tag">${esc(t.tags.map(x => "#" + x).join(" "))}</span>` : ""}</small></span><span>${t.amt < 0 ? "−" + gbp(-t.amt) : sign + gbp(t.amt)} ${t.kind === "interest" ? `<button class="link" data-edit-int="${esc(t.id)}">Edit</button>` : `<button class="link" data-edit-tx="${esc(t.id)}">Edit</button>`}<button class="link" data-del-tx="${esc(t.id)}" aria-label="Delete entry">✕</button></span></div>`;
   }).join("") || (filtering ? "<p>No entries match. Try a different word or choose All types.</p>" : "<p>Nothing logged yet.</p>");
 
   $("#accts").innerHTML = state.accts.map(a => {
@@ -1089,10 +1149,12 @@ function render() {
       closed ? `<span class="badge">Closed</span>` : "",
       !includesNetWorth(a) ? `<span class="badge">Excluded</span>` : ""
     ].join("");
-    return `<div class="panel${bal < 0 ? " over" : ""}${closed ? " muted-acct" : ""}"><div class="top"><span style="min-width:0;overflow-wrap:anywhere"><strong>${esc(a.name)}</strong>${badges}</span><span style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.2rem;flex-shrink:0">${gbp(bal)} ${isInvestment(a) && !closed ? `<button class="link" data-value="${esc(a.id)}">Update value</button>` : ""}<button class="link" data-edit-acct="${esc(a.id)}">Edit</button><button class="link" data-del-acct="${esc(a.id)}" aria-label="Delete ${esc(a.name)}">✕</button></span></div>${details ? `<span class="meta">${esc(details)}</span>` : ""}</div>`;
+    return `<div class="panel${bal < 0 ? " over" : ""}${closed ? " muted-acct" : ""}"><div class="top"><span style="min-width:0;overflow-wrap:anywhere"><strong>${esc(a.name)}</strong>${badges}</span><span style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.2rem;flex-shrink:0">${gbp(bal)} ${isInvestment(a) && !closed ? `<button class="link" data-value="${esc(a.id)}">Update value</button>` : ""}<button class="link" data-hist="${esc(a.id)}">History</button><button class="link" data-edit-acct="${esc(a.id)}">Edit</button><button class="link" data-del-acct="${esc(a.id)}" aria-label="Delete ${esc(a.name)}">✕</button></span></div>${details ? `<span class="meta">${esc(details)}</span>` : ""}${histOpen.has(a.id) ? `<div>${acctHistoryChart(a)}</div>` : ""}</div>`;
   }).join("") || "<p>No accounts yet.</p>";
 
   renderCalendar();
+  renderTags();
+  renderLockPanel();
   const monthName = new Date(+viewMonth.slice(0, 4), +viewMonth.slice(5) - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   $("#bmLabel").textContent = viewMonth === ym ? `This month (${monthName})` : monthName;
   $("#bmNext").disabled = viewMonth >= ym;
@@ -1337,6 +1399,8 @@ $("#spend").onsubmit = e => {
     date: f.date.value || today(),
     createdAt: Date.now()
   });
+  const tags = parseTags(f.tags.value);
+  if (tags.length) entry.tags = tags;
   if (rows.length) entry.splits = [{ cat: entry.cat, amt: Number((amt - splitSum).toFixed(2)) }, ...rows];
   const old = state.tx.find(t => t.id === editingTx);
   if (old) {
@@ -1349,7 +1413,7 @@ $("#spend").onsubmit = e => {
   trackCost(entry);
   for (const bill of state.bills) if (kind === "tx" && entry.note === bill.name && entry.date.startsWith(ym)) bill.paid = ym;
   state.tx.push(entry);
-  f.amt.value = ""; f.note.value = "";
+  f.amt.value = ""; f.note.value = ""; f.tags.value = "";
   $("#splitRows").innerHTML = ""; splitHint();
   persist();
   render();
@@ -1578,13 +1642,36 @@ document.addEventListener("pointerdown", e => {
   }, { passive: true });
 });
 
+$("#list").onsubmit = e => {
+  e.preventDefault();
+  const t = state.tx.find(x => x.id === e.target.dataset.int);
+  if (!t) return;
+  offerUndo("Interest updated");
+  t.amt = Number(e.target.elements.amt.value);
+  t.date = e.target.elements.date.value || t.date;
+  t.note = `Interest for ${t.id.slice(4, 11)} (confirmed)`;
+  persist(); render();
+};
+
 $("#q").oninput = $("#qtype").onchange = render;
 $("#qclear").onclick = () => { $("#q").value = ""; $("#qtype").value = ""; render(); $("#q").focus(); };
 
 document.onclick = e => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.editBill) {
+  if (b.dataset.hist) {
+    histOpen.has(b.dataset.hist) ? histOpen.delete(b.dataset.hist) : histOpen.add(b.dataset.hist);
+    render();
+  } else if (b.dataset.tag) {
+    $("#q").value = "#" + b.dataset.tag; $("#qtype").value = "";
+    location.hash = "home"; render();
+  } else if (b.dataset.editInt) {
+    const row = b.closest(".row"), t = state.tx.find(x => x.id === b.dataset.editInt);
+    if (!t || row.querySelector("form")) return;
+    row.style.flexWrap = "wrap";
+    row.insertAdjacentHTML("beforeend", `<form data-int="${esc(t.id)}" style="flex-basis:100%"><input name="amt" type="number" step="0.01" value="${esc(t.amt)}" aria-label="Interest paid (£)" required><input name="date" type="date" value="${esc(t.date)}" max="${today()}" aria-label="Date paid" required><button type="submit">Save actual interest</button></form>`);
+    row.querySelector("input").focus();
+  } else if (b.dataset.editBill) {
     const bl = state.bills.find(x => x.id === b.dataset.editBill), f = $("#newbill").elements;
     editingBill = bl.id;
     f.kind.value = bl.kind; f.freq.value = billFreq(bl); f.acct.value = bl.acct || ""; f.to.value = bl.to || ""; f.cat.value = bl.cat || "";
@@ -1611,6 +1698,7 @@ document.onclick = e => {
     if (!t) return;
     editingTx = t.id;
     f.type.value = t.kind;
+    f.tags.value = (t.tags || []).join(", ");
     f.amt.value = t.amt; f.note.value = t.note; f.date.value = t.date.length === 7 ? t.date + "-01" : t.date;
     f.acct.value = t.acct;
     if (t.kind === "move") f.to.value = t.to;
@@ -1709,7 +1797,67 @@ document.onclick = e => {
   }
 };
 
+const LOCK_KEY = "summit.lock";
+const lockInfo = () => { try { return JSON.parse(localStorage.getItem(LOCK_KEY)); } catch (_) { return null; } };
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const canHash = () => Boolean(window.crypto?.subtle);
+async function pinHash(pin, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  return b64(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 150000, hash: "SHA-256" }, key, 256));
+}
+async function checkPin(pin) { const l = lockInfo(); return Boolean(l) && (await pinHash(pin, unb64(l.salt))) === l.hash; }
+function lockNow() {
+  if (!lockInfo()) return;
+  document.body.classList.add("locked");
+  $("#lock").hidden = false; $("#lockPin").value = ""; $("#lockMsg").textContent = "";
+  setTimeout(() => $("#lockPin").focus(), 50);
+}
+function unlock() { document.body.classList.remove("locked"); $("#lock").hidden = true; }
+function renderLockPanel() {
+  const on = Boolean(lockInfo()), f = $("#lockSetup").elements;
+  $("#lockState").textContent = !canHash() ? "App lock needs the app to be opened over https." : on ? "Lock is on." : "Lock is off.";
+  f.cur.hidden = !on; f.cur.required = on;
+  f.pin.required = true;
+  $("#lockOff").hidden = !on;
+  $("#lockSetup button[type=submit]").textContent = on ? "Change PIN" : "Set PIN";
+}
+let pinFails = 0, pinBlocked = 0, hiddenAt = 0;
+$("#lockForm").onsubmit = async e => {
+  e.preventDefault();
+  if (Date.now() < pinBlocked) { $("#lockMsg").textContent = "Too many tries. Wait a moment."; return; }
+  if (await checkPin($("#lockPin").value)) { pinFails = 0; unlock(); return; }
+  $("#lockPin").value = "";
+  if (++pinFails >= 5) { pinFails = 0; pinBlocked = Date.now() + 30000; $("#lockMsg").textContent = "Too many tries. Wait 30 seconds."; }
+  else $("#lockMsg").textContent = "Wrong PIN.";
+};
+$("#lockForgot").onclick = () => {
+  const b = $("#lockForgot");
+  if (!b.dataset.sure) { b.dataset.sure = "1"; $("#lockMsg").textContent = "This erases everything on this device (you can import a backup after). Press again to confirm."; return; }
+  localStorage.removeItem(KEY); localStorage.removeItem(LOCK_KEY); location.reload();
+};
+$("#lockSetup").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target.elements, status = $("#status");
+  if (!canHash()) { status.textContent = "App lock needs the app to be opened over https."; return; }
+  if (lockInfo() && !(await checkPin(f.cur.value))) { status.textContent = "Current PIN is wrong."; return; }
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  localStorage.setItem(LOCK_KEY, JSON.stringify({ salt: b64(salt), hash: await pinHash(f.pin.value, salt) }));
+  e.target.reset(); renderLockPanel(); confirmChange("PIN saved.", $("#lockSetup"));
+};
+$("#lockOff").onclick = async () => {
+  const f = $("#lockSetup").elements;
+  if (!(await checkPin(f.cur.value))) { $("#status").textContent = "Enter your current PIN to turn the lock off."; return; }
+  localStorage.removeItem(LOCK_KEY);
+  $("#lockSetup").reset(); renderLockPanel(); confirmChange("Lock turned off.", $("#lockSetup"));
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 60000) lockNow();
+});
+
 (() => {
+  if (lockInfo()) lockNow();
   const savedTheme = localStorage.getItem("summit.theme");
   if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
   const savedPalette = localStorage.getItem("summit.palette");
@@ -1728,6 +1876,7 @@ document.onclick = e => {
   const posted = postAutomaticInterest();
   show();
   render();
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
   $("#status").textContent = posted ? `Posted ${posted} interest entries.` : "Saved locally.";
 })();
 </script></body></html>
